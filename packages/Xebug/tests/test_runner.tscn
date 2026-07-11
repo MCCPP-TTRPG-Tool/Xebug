@@ -1,0 +1,6 @@
+[gd_scene load_steps=2 format=3 uid="uid://dxp6rwmv2qk60"]
+
+[ext_resource type="Script" path="res://addons/xebug_command_console/tests/test_runner.gd" id="1_gdbqq"]
+
+[node name="XebugTestRunner" type="Node"]
+script = ExtResource("1_gdbqq")

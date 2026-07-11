@@ -1,0 +1,16 @@
+# Planning / draft files
+LSP-Debug-Integration.md
+
+# Private test suites (run locally, not published)
+packages/XebugLSP/tests/
+
+# Godot editor data
+.godot/
+.import/
+
+# Mono/C# build output
+.mono/
+
+# OS files
+Thumbs.db
+.DS_Store

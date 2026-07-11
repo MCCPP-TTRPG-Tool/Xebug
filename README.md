@@ -1,0 +1,116 @@
+# Xebug v1.1.0
+
+A standalone, zero-dependency Godot 4 runtime debug console with an in-game overlay UI, a built-in companion tool suite, and an optional LSP/Debug protocol addon for in-editor code intelligence and debugging.
+
+```
+XebugConsole.instance()   # That's it. No autoload. No project settings.
+```
+
+---
+
+## Packages
+
+| Package | Path | Purpose |
+|---------|------|---------|
+| **Xebug** | `packages/Xebug/` | Runtime console, 6 companion tools, 121 tests |
+| **XebugLSP** | `packages/XebugLSP/` | *(optional, alpha)* Editor plugin — LSP client, debug client, 4 dockable panels, Xebug console bridge, code metrics engine |
+
+Both are standalone and zero-dependency.  XebugLSP integrates with Xebug automatically if both are enabled.
+
+> **XebugLSP is in early alpha.**  The foundational protocol, transport, and client layers are implemented and compile-clean, but the UX panels and bridge module have not yet been validated end-to-end in real workflows.  It is included for preview and experimentation.
+
+---
+
+## Features
+
+- **Lazy singleton** — call `XebugConsole.instance()` from anywhere; no autoload configuration
+- **In-game overlay** — draggable, resizable, minimizable console panel with BBCode output
+- **7 built-in commands** — `help`, `commands`, `inspect`, `history.clear`, `search`, `search.clear`, `providers`
+- **6 companion tools** — inspector, profiler, script analyzer, logger, input monitor, network monitor
+- **121 tests** across 13 test suites
+- **Zero dependencies** — pure GDScript, no C#, no GDExtension
+
+### XebugLSP Addon *(new in v1.1.0 — alpha)*
+
+> **Status: Early alpha.** Package compiles clean and the protocol/client layers function, but the UX panels and bridge have not been validated end-to-end. Included for preview — expect rough edges.
+
+- **LSP Client** (port 6005) — hover, go-to-definition, references, document symbols, completion, formatting, rename, signature help
+- **Debug Client** (port 6006) — breakpoints, call stack, variable inspector, step controls, output capture
+- **4 Dockable Panels** — Symbol Browser, Diagnostics, Breakpoints, Debugger
+- **13 Console Commands** — `lsp.symbols`, `lsp.references`, `lsp.diagnostics`, `debug.stack`, `debug.variable`, `metrics.project`, and more
+- **Code Metrics Engine** — symbol counts, diagnostic density, unused symbol detection, project aggregation
+
+---
+
+## Installation
+
+### Xebug (required)
+
+1. Copy `packages/Xebug/` into your project's `addons/xebug_command_console/`.
+2. Enable the plugin in **Project → Project Settings → Plugins**.
+3. Open the console with the `` ` `` key (backtick), or call `XebugConsole.instance()`.
+
+The editor plugin auto-registers the `DEBUG_CONSOLE` input action on first enable.
+
+### XebugLSP (optional)
+
+1. Copy `packages/XebugLSP/` into your project's `addons/XebugLSP/`.
+2. Enable the plugin in **Project → Project Settings → Plugins**.
+3. The LSP client connects automatically on port 6005 (requires a running Godot editor).
+4. For debug support, launch Godot with: `godot --editor --debug-server tcp://127.0.0.1:6006`
+
+---
+
+## Quick Start
+
+```gdscript
+# Get the console — creates it if it doesn't exist yet
+var console: XebugConsole = XebugConsole.instance()
+
+# Register a command from your game
+func _ready() -> void:
+    XebugConsole.instance().register_command(
+        "game.heal",
+        _cmd_heal,
+        "Heal the player.",
+        "game.heal [amount]",
+        "MyGame"
+    )
+
+func _cmd_heal(args: PackedStringArray) -> Dictionary:
+    var amount: int = 10
+    if args.size() > 0:
+        amount = int(args[0])
+    # ... apply healing ...
+    return {"ok": true, "command": "game.heal", "message": "Healed %d HP." % amount}
+```
+
+See `packages/Xebug/COMMAND_AUTHORING.md` for the full command-writing guide.
+
+---
+
+## Companion Tools
+
+All tools initialize lazily on first use. No setup required.
+
+| Tool | File | Commands |
+|------|------|----------|
+| **Inspector** | `xebug_inspector.gd` | `inspect.scene`, `inspect.path`, `inspect.property` |
+| **Profiler** | `xebug_profiler.gd` | `profiler.toggle`, `profiler.snapshot`, `profiler.mode`, `profiler.threshold` |
+| **Script Analyzer** | `xebug_script_analyzer.gd` | `script.info`, `script.list_funcs`, `script.list_signals`, `script.list_vars`, `script.hierarchy`, `script.clear_cache` |
+| **Logger** | `xebug_logger.gd` | `logger.toggle`, `logger.level`, `logger.clear`, `logger.snapshot`, `logger.add`, `logger.search` |
+| **Input Monitor** | `xebug_input_monitor.gd` | `input.toggle`, `input.snapshot`, `input.clear`, `input.filter` |
+| **Network Monitor** | `xebug_network_monitor.gd` | `net.toggle`, `net.snapshot`, `net.clear`, `net.status`, `net.log` |
+
+---
+
+## Docs
+
+- `packages/Xebug/COMMAND_AUTHORING.md` — writing and registering commands
+- `packages/Xebug/modules/README.md` — creating companion modules
+
+---
+
+## License
+
+MIT — see `LICENSE`.

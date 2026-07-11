@@ -1,0 +1,182 @@
+# Xebug — Runtime Debug Console v1.1.0
+
+Standalone, zero-dependency Godot 4 runtime command console with an in-game overlay UI
+and a suite of companion debug tools.
+
+**Package name:** `Xebug - XenoLoaf Debug Console`
+**Runtime singleton:** `XebugConsole`
+**Version:** 1.1.0
+
+---
+
+## Runtime model
+
+`XebugConsole` is a lazy self-managing singleton — no autoload or project settings
+entry required. Call `XebugConsole.instance()` from any script to initialize it.
+The singleton attaches to the active scene tree root and stays alive until the
+scene tree is freed.
+
+---
+
+## Setup
+
+1. Copy the `Xebug/` addon folder into your project's `addons/` directory.
+2. Enable the plugin in **Project → Project Settings → Plugins**.
+3. The plugin auto-registers the `DEBUG_CONSOLE` input action (default key: backtick `` ` ``). No manual Input Map setup is required.
+4. Call `XebugConsole.instance()` from any script to initialize.
+
+---
+
+## Quick usage
+
+```gdscript
+var console: XebugConsole = XebugConsole.instance()
+if console:
+    var result: Dictionary = console.execute_command("help")
+    print(result.get("message", ""))
+```
+
+---
+
+## In-game interface
+
+| Action | Key / Control |
+|--------|---------------|
+| Toggle console | `` ` `` (DEBUG_CONSOLE action) or `/` |
+| Submit command | `Enter` |
+| Multi-line input | `Shift+Enter` (expands input area) |
+| Command history | `Up` / `Down` |
+| Autocomplete command | `Tab` |
+| Argument chips | Click `[url]` tokens in hint label |
+| Search output | `Ctrl+F` or `/search <regex>` command |
+| Minimize | `Esc` or ⏐ button |
+| Close | ✕ button or `Esc` when minimized |
+| Toggle input passthrough | ⇄ button |
+| Drag panel | Click and drag title bar |
+| Resize panel | Drag bottom-edge handle |
+
+**Gameplay guard:** Systems polling `Input` directly should check
+`XebugConsole.instance().is_console_active()` to avoid processing while the
+console blocks input.
+
+---
+
+## Built-in commands
+
+| Command | Description |
+|---------|-------------|
+| `help [command]` | Lists commands or shows detail for one |
+| `commands` | Lists all registered command names |
+| `inspect <command>` | Shows command metadata (help, usage, provider) |
+| `history.clear` | Clears command history (memory + persisted) |
+| `search <regex>` | Filters output buffer with a regex pattern |
+| `search.clear` | Clears the output filter |
+
+---
+
+## Companion tools
+
+Each tool is a separate `.gd` file with its own lazy singleton, commands, and overlay UI.
+All register via the same `XebugConsole.register_command()` API.
+
+| Tool | Commands | Tests |
+|------|----------|-------|
+| **XebugInspector** | `inspect.scene`, `inspect.path`, `inspect.property` | 8 |
+| **XebugProfiler** | `profiler.toggle`, `profiler.snapshot`, `profiler.mode`, `profiler.threshold` | 11 |
+| **XebugScriptAnalyzer** | `script.info`, `script.list_funcs`, `script.list_signals`, `script.list_vars`, `script.hierarchy`, `script.clear_cache` | 13 |
+| **XebugLogger** | `logger.toggle`, `logger.level`, `logger.clear`, `logger.snapshot`, `logger.add`, `logger.search` | 16 |
+| **XebugInputMonitor** | `input.toggle`, `input.snapshot`, `input.clear`, `input.filter` | 10 |
+| **XebugNetworkMonitor** | `net.toggle`, `net.snapshot`, `net.clear`, `net.status`, `net.log` | 10 |
+
+---
+
+## Configuration
+
+| Setter | Default | Description |
+|--------|---------|-------------|
+| `set_max_output_lines(n)` | 80 | Rolling output buffer cap |
+| `set_max_history_items(n)` | 64 | Command history cap |
+| `set_console_layer(n)` | 300 | CanvasLayer overlay layer |
+| `set_console_theme(theme)` | — | Custom `Theme` for the console panel |
+| `set_panel_color(color)` | — | Override panel background color |
+| `set_output_font(font)` | — | Override output label font |
+
+Output lines are truncated at 4096 characters. Console panel uses percentage-based
+anchors (2%–98% width, 4%–44% height) and adapts to any resolution.
+
+---
+
+## Execution model
+
+`execute_command("...")` follows this sequence:
+
+1. Parse the command line into `command` and `args` (quoted strings treated as single tokens; newlines treated as whitespace).
+2. Resolve the handler from the registry (case-insensitive).
+3. Execute the handler with `PackedStringArray args`.
+4. Normalize the result into a standard dictionary.
+5. Emit `command_executed(command_name, success)`.
+
+---
+
+## Result contract
+
+```gdscript
+# Success
+{ "ok": true,  "command": "sample.ping", "message": "pong" }
+
+# Error
+{ "ok": false, "command": "sample.ping", "message": "Usage: sample.ping" }
+```
+
+---
+
+## Provider onboarding
+
+1. Implement a handler function in your provider.
+2. Acquire `XebugConsole.instance()` during provider startup.
+3. Register commands with `register_command(name, handler, help, usage, provider)`.
+4. Return structured dictionaries with `ok`, `command`, and `message`.
+5. Unregister commands on teardown via `peek_instance()` (not `instance()`).
+
+Detailed guide: [`COMMAND_AUTHORING.md`](COMMAND_AUTHORING.md)
+
+---
+
+## Editor plugin
+
+`xebug_console_plugin.gd` auto-registers the `DEBUG_CONSOLE` input action
+(default: backtick `` ` ``) when the addon is enabled. No other setup needed.
+
+---
+
+## Tests
+
+121 tests across 11 suites, run via `test_runner.tscn`:
+
+| Suite | Coverage |
+|-------|----------|
+| `singleton_test.gd` | Instance lifecycle, singleton identity |
+| `registration_test.gd` | Command register/unregister, case insensitivity |
+| `dispatch_test.gd` | Execute, quoted args, whitespace, case-insensitive dispatch |
+| `normalization_test.gd` | Result shape normalization (Dict, String, Bool) |
+| `builtin_commands_test.gd` | `help`, `commands`, `inspect` |
+| `config_test.gd` | Configuration setters, theme API, drag/resize, output API |
+| `history_test.gd` | Persistence, `history.clear` |
+| `inspector_test.gd` | Scene tree inspector commands |
+| `profiler_test.gd` | Performance profiler commands |
+| `script_analyzer_test.gd` | GDScript tokenizer commands |
+| `logger_test.gd` | Logger commands and API |
+| `input_monitor_test.gd` | Input event capture commands |
+| `network_monitor_test.gd` | Network peer event commands |
+
+**Run headless:**
+
+```
+godot --path <project> --headless res://addons/xebug_command_console/tests/test_runner.tscn
+```
+
+---
+
+## Project bundle
+
+For a pre-bundled setup with all tools wired together, see the project template repository.
