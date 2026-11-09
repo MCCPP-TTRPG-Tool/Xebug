@@ -37,8 +37,8 @@ var _event_buffer: Array[Dictionary] = []
 var _multiplayer_connected: bool = false
 
 
-static func instance():
-	var live_instance = peek_instance()
+static func instance() -> Node:
+	var live_instance: Node = peek_instance()
 	if live_instance != null:
 		return live_instance
 
@@ -51,7 +51,7 @@ static func instance():
 
 	_instantiation_in_progress = true
 	var self_script: GDScript = load("res://addons/xebug_command_console/xebug_network_monitor.gd")
-	var new_instance = self_script.new()
+	var new_instance: Node = self_script.new()
 	new_instance.name = "XebugNetworkMonitor"
 	_instance_ref = new_instance
 	scene_tree.root.add_child(new_instance)
@@ -60,7 +60,7 @@ static func instance():
 	return peek_instance()
 
 
-static func peek_instance():
+static func peek_instance() -> Node:
 	if _instance_ref != null and is_instance_valid(_instance_ref):
 		return _instance_ref
 	_instance_ref = null
