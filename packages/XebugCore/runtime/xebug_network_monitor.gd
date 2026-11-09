@@ -20,7 +20,7 @@ func _init() -> void:
 	module_author = "Xebug"
 	module_description = "Multiplayer network monitor tracking peer events, connection status, and RPC activity."
 
-const NET_LAYER_DEFAULT: int = 305
+const NET_LAYER_DEFAULT: int = 307
 const MAX_EVENT_ENTRIES: int = 200
 
 var _net_layer_value: int = NET_LAYER_DEFAULT

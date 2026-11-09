@@ -15,6 +15,7 @@ var _watch_store: XebugWatchStore = XebugWatchStore.new()
 var _breakpoint_store: XebugBreakpointStore = XebugBreakpointStore.new()
 var _poll_accum: float = 0.0
 var _poll_forced: bool = false
+var _ui_overlay: XebugDebugOverlay = null
 
 
 func _init() -> void:
@@ -62,6 +63,10 @@ func _register_commands() -> void:
 		"Disables a breakpoint by id.", "break.disable <id>")
 	register_command("break.status", Callable(self, "_cmd_break_status"),
 		"Shows breakpoint backend status.", "break.status")
+	register_command("dbg.ui", Callable(self, "_cmd_ui"),
+		"Opens, closes, or toggles the debug workspace overlay.", "dbg.ui [open|close|toggle]")
+	register_command("dbg.palette", Callable(self, "_cmd_palette"),
+		"Opens the debug workspace command palette.", "dbg.palette")
 
 
 func _on_module_enabled() -> void:
@@ -70,6 +75,119 @@ func _on_module_enabled() -> void:
 
 func _on_module_disabled() -> void:
 	_save_state()
+
+
+# ── Public UI API ────────────────────────────────────────────────────
+
+
+## Returns the live watch store used by the debug workspace.
+func get_watch_store() -> XebugWatchStore:
+	return _watch_store
+
+
+## Returns the live breakpoint store used by the debug workspace.
+func get_breakpoint_store() -> XebugBreakpointStore:
+	return _breakpoint_store
+
+
+## Persists the current watches and breakpoints.
+func save_state() -> void:
+	_save_state()
+
+
+## Evaluates an expression against an optional node path.
+func evaluate(p_expression: String, p_base_path: String = "") -> XebugDebugValue:
+	return _evaluate_expression(p_expression, _resolve_base(p_base_path))
+
+
+## Adds an expression watch and returns its id.
+func add_expression_watch(p_expression: String, p_label: String = "", p_base_path: String = "") -> int:
+	var watch: XebugWatch = XebugWatch.new()
+	watch.kind = "expression"
+	watch.expression = p_expression
+	watch.label = p_label if not p_label.is_empty() else p_expression
+	watch.base_path = p_base_path
+	var watch_id: int = _watch_store.add(watch)
+	_save_state()
+	return watch_id
+
+
+## Adds a property watchpoint and returns its id.
+func add_property_watch(p_node_path: String, p_property: String, p_condition: String = "") -> int:
+	var watch: XebugWatch = XebugWatch.new()
+	watch.kind = "property"
+	watch.base_path = p_node_path
+	watch.property = p_property
+	watch.label = "%s.%s" % [p_node_path, p_property]
+	watch.condition = p_condition
+	var watch_id: int = _watch_store.add(watch)
+	_save_state()
+	return watch_id
+
+
+## Adds a logpoint and returns its id.
+func add_logpoint(p_expression: String, p_label: String = "", p_base_path: String = "") -> int:
+	var watch: XebugWatch = XebugWatch.new()
+	watch.kind = "logpoint"
+	watch.expression = p_expression
+	watch.label = p_label if not p_label.is_empty() else p_expression
+	watch.base_path = p_base_path
+	var watch_id: int = _watch_store.add(watch)
+	_save_state()
+	return watch_id
+
+
+## Removes a watch by id.
+func remove_watch(p_id: int) -> bool:
+	var removed: bool = _watch_store.remove(p_id)
+	if removed:
+		_save_state()
+	return removed
+
+
+## Adds a breakpoint and returns its id.
+func add_breakpoint(p_source: String, p_line: int, p_condition: String = "", p_hit_target: int = 0, p_log_message: String = "") -> int:
+	var bp: XebugBreakpoint = XebugBreakpoint.new()
+	bp.source = p_source
+	bp.line = p_line
+	bp.condition = p_condition
+	bp.hit_target = p_hit_target
+	bp.log_message = p_log_message
+	var bp_id: int = _breakpoint_store.add(bp)
+	_apply_breakpoint(bp)
+	_save_state()
+	return bp_id
+
+
+## Removes a breakpoint by id.
+func remove_breakpoint(p_id: int) -> bool:
+	var bp: XebugBreakpoint = _breakpoint_store.get_by_id(p_id)
+	if bp == null:
+		return false
+	_breakpoint_store.remove(p_id)
+	_remove_from_engine(bp)
+	_save_state()
+	return true
+
+
+## Enables or disables a breakpoint by id.
+func set_breakpoint_enabled(p_id: int, p_enabled: bool) -> bool:
+	var bp: XebugBreakpoint = _breakpoint_store.get_by_id(p_id)
+	if bp == null:
+		return false
+	bp.enabled = p_enabled
+	if p_enabled:
+		_apply_breakpoint(bp)
+	else:
+		_remove_from_engine(bp)
+	_save_state()
+	return true
+
+
+## Returns the current session state dictionary.
+func get_session_state() -> Dictionary:
+	var result: Dictionary = _cmd_session(PackedStringArray())
+	return result.get("session", {})
 
 
 func _process(delta: float) -> void:
@@ -417,6 +535,48 @@ func _cmd_break_status(_args: PackedStringArray) -> Dictionary:
 		"engine_active": _engine_active(),
 		"breakpoints": _breakpoint_store.size(),
 	}
+
+
+# ── Debug workspace UI ───────────────────────────────────────────────
+
+
+func _cmd_ui(args: PackedStringArray) -> Dictionary:
+	var overlay: XebugDebugOverlay = _ensure_ui()
+	if overlay == null:
+		return _err("dbg.ui", "Debug workspace could not be created.")
+	var mode: String = args[0].to_lower() if not args.is_empty() else "toggle"
+	match mode:
+		"open":
+			overlay.open()
+		"close":
+			overlay.close()
+		_:
+			overlay.toggle()
+	return {
+		"ok": true,
+		"command": "dbg.ui",
+		"message": "Debug workspace %s." % ("opened" if overlay.is_open() else "closed"),
+	}
+
+
+func _cmd_palette(_args: PackedStringArray) -> Dictionary:
+	var overlay: XebugDebugOverlay = _ensure_ui()
+	if overlay == null:
+		return _err("dbg.palette", "Debug workspace could not be created.")
+	overlay.open()
+	overlay.get_workspace().open_palette()
+	return {"ok": true, "command": "dbg.palette", "message": "Command palette opened."}
+
+
+func _ensure_ui() -> XebugDebugOverlay:
+	if _ui_overlay != null and is_instance_valid(_ui_overlay):
+		return _ui_overlay
+	var console: XebugConsole = XebugConsole.peek_instance()
+	if console == null:
+		return null
+	_ui_overlay = XebugDebugOverlay.new(console)
+	add_child(_ui_overlay)
+	return _ui_overlay
 
 
 # ── Internals ────────────────────────────────────────────────────────

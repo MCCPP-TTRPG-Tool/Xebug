@@ -28,8 +28,9 @@ Both are standalone and zero-dependency.  XebugLSP integrates with Xebug automat
 - **Lazy singleton** — call `XebugConsole.instance()` from anywhere; no autoload configuration
 - **In-game overlay** — draggable, resizable, minimizable console panel with BBCode output
 - **7 built-in commands** — `help`, `commands`, `inspect`, `history.clear`, `search`, `search.clear`, `providers`
+- **Debug workspace** — shared overlay/editor dock with live breakpoints, watches, session state, and a command palette (`dbg.ui`, `dbg.palette`)
 - **8 companion tools** — inspector, profiler, script analyzer, logger, input monitor, network monitor, signal visualizer, debug tooling
-- **140 tests** across 15 test suites
+- **145 tests** across 16 test suites
 - **Zero dependencies** — pure GDScript, no C#, no GDExtension
 
 ### XebugLSP Addon *(new in v1.1.0 — alpha)*
@@ -117,7 +118,7 @@ All tools initialize lazily on first use. No setup required.
 | **Input Monitor** | `xebug_input_monitor.gd` | `input.toggle`, `input.snapshot`, `input.clear`, `input.filter` |
 | **Network Monitor** | `xebug_network_monitor.gd` | `net.toggle`, `net.snapshot`, `net.clear`, `net.status`, `net.log` |
 | **Signal Visualizer** | `modules/xebug_signal_viz.gd` | `signal.audit`, `signal.orphans`, `signal.verify`, `signal.list`, `signal.scan`, `signal.watch`, `signal.watching`, `signal.viz` |
-| **Debug Tooling** | `modules/xebug_debugger.gd` | `dbg.eval`, `dbg.watch.*`, `watch.property`, `log.point`, `break.*`, `xebug.capabilities`, `dbg.session` |
+| **Debug Tooling** | `modules/xebug_debugger.gd` | `dbg.eval`, `dbg.watch.*`, `watch.property`, `log.point`, `break.*`, `dbg.ui`, `dbg.palette`, `xebug.capabilities`, `dbg.session` |
 
 ---
 

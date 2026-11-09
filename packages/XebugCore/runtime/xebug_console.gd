@@ -212,9 +212,10 @@ func _ready() -> void:
 	_scan_modules()
 	_scan_providers()
 	_load_history()
-	set_process_input(true)
-	set_process_unhandled_input(true)
-	_build_in_game_console_ui()
+	if not Engine.is_editor_hint():
+		set_process_input(true)
+		set_process_unhandled_input(true)
+		_build_in_game_console_ui()
 	_instantiation_in_progress = false
 
 

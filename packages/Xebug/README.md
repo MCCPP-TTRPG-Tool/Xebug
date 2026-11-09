@@ -90,7 +90,7 @@ All register via the same `XebugConsole.register_command()` API.
 | **XebugInputMonitor** | `input.toggle`, `input.snapshot`, `input.clear`, `input.filter` | 10 |
 | **XebugNetworkMonitor** | `net.toggle`, `net.snapshot`, `net.clear`, `net.status`, `net.log` | 10 |
 | **XebugSignalViz** | `signal.audit`, `signal.orphans`, `signal.verify`, `signal.list`, `signal.scan`, `signal.watch`, `signal.watching`, `signal.viz` | 5 |
-| **XebugDebugger** | `dbg.eval`, `dbg.watch.*`, `watch.property`, `log.point`, `break.*`, `xebug.capabilities`, `dbg.session` | 8 |
+| **XebugDebugger** | `dbg.eval`, `dbg.watch.*`, `watch.property`, `log.point`, `break.*`, `dbg.ui`, `dbg.palette`, `xebug.capabilities`, `dbg.session` | 8 |
 
 ---
 
@@ -155,7 +155,7 @@ Detailed guide: [`COMMAND_AUTHORING.md`](COMMAND_AUTHORING.md)
 
 ## Tests
 
-140 tests across 15 suites, run via `test_runner.tscn`:
+145 tests across 16 suites, run via `test_runner.tscn`:
 
 | Suite | Coverage |
 |-------|----------|
@@ -174,6 +174,7 @@ Detailed guide: [`COMMAND_AUTHORING.md`](COMMAND_AUTHORING.md)
 | `network_monitor_test.gd` | Network peer event commands |
 | `signal_viz_test.gd` | View transform, zoom anchoring, path/anchor consistency, string hygiene |
 | `debug_tooling_test.gd` | Eval, watches, property watchpoints, breakpoint store, inspect.set/undo |
+| `debug_ui_test.gd` | Context resolution, palette index/filter, workspace instantiation, overlay toggle |
 
 **Run headless:**
 

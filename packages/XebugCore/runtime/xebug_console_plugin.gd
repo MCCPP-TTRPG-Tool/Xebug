@@ -21,6 +21,7 @@ const LOC_DISPLAY_BUTTON: int = 2
 # ------------------------------------------------------------------ menu item IDs
 const LOC_ID_OPEN_PANEL: int = 100
 const SIGNAL_VIZ_ID: int = 200
+const DEBUG_WORKSPACE_ID: int = 300
 
 # ------------------------------------------------------------------ member variables
 
@@ -54,6 +55,11 @@ var _signal_viz_dock: EditorDock = null
 var _signal_viz_canvas: Control = null
 var _signal_viz_dock_visible: bool = false
 
+## Debug workspace dock and shared context.
+var _debug_workspace_dock: EditorDock = null
+var _debug_workspace_view: XebugWorkspaceView = null
+var _debug_context: XebugDebugContext = null
+
 # ------------------------------------------------------------------ lifecycle
 
 ## Called when the addon is enabled in the editor.
@@ -72,6 +78,7 @@ func _enter_tree() -> void:
 	_xebug_tool_submenu.add_separator()
 	_xebug_tool_submenu.add_item("Lines of Code...", LOC_ID_OPEN_PANEL)
 	_xebug_tool_submenu.add_item("Signal Visualizer", SIGNAL_VIZ_ID)
+	_xebug_tool_submenu.add_item("Debug Workspace", DEBUG_WORKSPACE_ID)
 
 	add_tool_submenu_item("Xebug", _xebug_tool_submenu)
 
@@ -95,6 +102,12 @@ func _exit_tree() -> void:
 		_signal_viz_dock.queue_free()
 		_signal_viz_dock = null
 		_signal_viz_canvas = null
+	if _debug_workspace_dock != null:
+		remove_dock(_debug_workspace_dock)
+		_debug_workspace_dock.queue_free()
+		_debug_workspace_dock = null
+		_debug_workspace_view = null
+		_debug_context = null
 
 # ------------------------------------------------------------------ submenu handler
 
@@ -103,6 +116,8 @@ func _on_xebug_submenu_id_pressed(id: int) -> void:
 		_open_loc_panel()
 	elif id == SIGNAL_VIZ_ID:
 		_open_signal_viz_dock()
+	elif id == DEBUG_WORKSPACE_ID:
+		_open_debug_workspace_dock()
 
 # ------------------------------------------------------------------ LOC panel
 
@@ -566,6 +581,34 @@ func _open_signal_viz_dock() -> void:
 		return
 	_signal_viz_dock.visible = true
 	_refresh_signal_viz()
+
+
+# ── Debug Workspace Dock ──────────────────────────────────────────
+
+
+func _open_debug_workspace_dock() -> void:
+	if _debug_workspace_dock == null:
+		_create_debug_workspace_dock()
+	if _debug_workspace_dock == null:
+		return
+	_debug_workspace_dock.visible = true
+	if _debug_workspace_view != null:
+		_debug_workspace_view.refresh()
+
+
+func _create_debug_workspace_dock() -> void:
+	var console: XebugConsole = XebugConsole.instance()
+	if console == null:
+		push_warning("Xebug: could not create the editor debug console.")
+		return
+	_debug_context = XebugDebugContext.new(console)
+	_debug_workspace_view = XebugWorkspaceView.new(_debug_context, XebugWorkspaceView.HOST_DOCK)
+	_debug_workspace_dock = EditorDock.new()
+	_debug_workspace_dock.title = "Xebug Debug"
+	_debug_workspace_dock.default_slot = EditorDock.DOCK_SLOT_BOTTOM
+	_debug_workspace_dock.add_child(_debug_workspace_view)
+	add_dock(_debug_workspace_dock)
+	_debug_workspace_dock.visible = false
 
 
 func _build_signal_viz_panel() -> Control:

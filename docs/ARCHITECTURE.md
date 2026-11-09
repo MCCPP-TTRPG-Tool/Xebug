@@ -43,7 +43,12 @@ packages/
 │   │   ├── xebug_watch.gd             watch definition
 │   │   ├── xebug_watch_store.gd       watch persistence
 │   │   ├── xebug_breakpoint.gd        breakpoint record
-│   │   └── xebug_breakpoint_store.gd  breakpoint persistence
+│   │   ├── xebug_breakpoint_store.gd  breakpoint persistence
+│   │   └── xebug_debug_context.gd     shared workspace context
+│   ├── ui/
+│   │   ├── xebug_workspace_view.gd    session/breakpoint/watch/command tabs
+│   │   ├── xebug_command_palette.gd   fuzzy command palette
+│   │   └── xebug_debug_overlay.gd     runtime overlay host (layer 310)
 │   ├── modules/
 │   │   ├── README.md
 │   │   ├── xebug_debugger.gd         eval, watches, logpoints, breakpoints
@@ -254,7 +259,7 @@ The plugin never owns runtime state; the console and companion tools do.
 - `tests/test_runner.tscn` / `test_runner.gd` discover and run every
   `test_*` method in `*_test.gd` under `tests/`.
 - Each test returns `{ok: bool, message: String}`.
-- Current coverage: 15 suites, 140 tests. Run headless with:
+- Current coverage: 16 suites, 145 tests. Run headless with:
   ```
   godot --path <project> --headless res://addons/xebug_command_console/tests/test_runner.tscn
   ```

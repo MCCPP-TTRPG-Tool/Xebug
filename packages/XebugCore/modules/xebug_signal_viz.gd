@@ -20,7 +20,7 @@ func _init() -> void:
 	module_author = "HexKey Engine"
 	module_description = "Runtime signal introspection, live emission monitoring, and static signal audit."
 
-const SIGNAL_VIZ_LAYER_DEFAULT: int = 304
+const SIGNAL_VIZ_LAYER_DEFAULT: int = 306
 
 
 var _viz_layer_value: int = SIGNAL_VIZ_LAYER_DEFAULT

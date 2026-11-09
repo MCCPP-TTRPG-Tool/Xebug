@@ -21,7 +21,7 @@ func _init() -> void:
 	module_author = "Xebug"
 	module_description = "Real-time input event capture and monitoring for keyboard, mouse, and joypad."
 
-const INPUT_LAYER_DEFAULT: int = 304
+const INPUT_LAYER_DEFAULT: int = 305
 const MAX_EVENT_ENTRIES: int = 200
 
 var _input_layer_value: int = INPUT_LAYER_DEFAULT
