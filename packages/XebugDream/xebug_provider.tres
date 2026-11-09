@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="XebugProviderManifest" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://addons/xebug_command_console/xebug_provider_manifest.gd" id="1_core"]
+[ext_resource type="Script" path="res://addons/xebug_dream/runtime/xebug_dream_provider.gd" id="2_provider"]
+
+[resource]
+script = ExtResource("1_core")
+provider_id = &"dream"
+provider_script = ExtResource("2_provider")
+priority = 100
+capabilities = PackedStringArray("dream.flags", "dream.events", "dream.save", "dream.ecs", "dream.telemetry")
