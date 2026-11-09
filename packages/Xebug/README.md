@@ -20,7 +20,7 @@ scene tree is freed.
 
 ## Setup
 
-1. Copy the `Xebug/` addon folder into your project's `addons/` directory.
+1. Copy the `Xebug/` addon folder into your project as `addons/xebug_command_console/`.
 2. Enable the plugin in **Project → Project Settings → Plugins**.
 3. The plugin auto-registers the `DEBUG_CONSOLE` input action (default key: backtick `` ` ``). No manual Input Map setup is required.
 4. Call `XebugConsole.instance()` from any script to initialize.
@@ -71,6 +71,7 @@ console blocks input.
 | `history.clear` | Clears command history (memory + persisted) |
 | `search <regex>` | Filters output buffer with a regex pattern |
 | `search.clear` | Clears the output filter |
+| `providers` | Lists registered providers and their command counts |
 
 ---
 
@@ -81,12 +82,13 @@ All register via the same `XebugConsole.register_command()` API.
 
 | Tool | Commands | Tests |
 |------|----------|-------|
-| **XebugInspector** | `inspect.scene`, `inspect.path`, `inspect.property` | 8 |
+| **XebugInspector** | `inspect.scene`, `inspect.path`, `inspect.property` | 6 |
 | **XebugProfiler** | `profiler.toggle`, `profiler.snapshot`, `profiler.mode`, `profiler.threshold` | 11 |
 | **XebugScriptAnalyzer** | `script.info`, `script.list_funcs`, `script.list_signals`, `script.list_vars`, `script.hierarchy`, `script.clear_cache` | 13 |
 | **XebugLogger** | `logger.toggle`, `logger.level`, `logger.clear`, `logger.snapshot`, `logger.add`, `logger.search` | 16 |
 | **XebugInputMonitor** | `input.toggle`, `input.snapshot`, `input.clear`, `input.filter` | 10 |
 | **XebugNetworkMonitor** | `net.toggle`, `net.snapshot`, `net.clear`, `net.status`, `net.log` | 10 |
+| **XebugSignalViz** | `signal.audit`, `signal.orphans`, `signal.verify`, `signal.list`, `signal.scan`, `signal.watch`, `signal.watching`, `signal.viz` | 5 |
 
 ---
 
@@ -151,7 +153,7 @@ Detailed guide: [`COMMAND_AUTHORING.md`](COMMAND_AUTHORING.md)
 
 ## Tests
 
-121 tests across 11 suites, run via `test_runner.tscn`:
+132 tests across 14 suites, run via `test_runner.tscn`:
 
 | Suite | Coverage |
 |-------|----------|
@@ -168,6 +170,7 @@ Detailed guide: [`COMMAND_AUTHORING.md`](COMMAND_AUTHORING.md)
 | `logger_test.gd` | Logger commands and API |
 | `input_monitor_test.gd` | Input event capture commands |
 | `network_monitor_test.gd` | Network peer event commands |
+| `signal_viz_test.gd` | View transform, zoom anchoring, path/anchor consistency, string hygiene |
 
 **Run headless:**
 
