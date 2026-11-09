@@ -20,6 +20,7 @@ const LOC_DISPLAY_BUTTON: int = 2
 
 # ------------------------------------------------------------------ menu item IDs
 const LOC_ID_OPEN_PANEL: int = 100
+const SIGNAL_VIZ_ID: int = 200
 
 # ------------------------------------------------------------------ member variables
 
@@ -48,6 +49,11 @@ var _loc_config: Dictionary = {
 	"file_extensions": PackedStringArray(["gd"]),
 }
 
+## SignalViz editor dock and canvas.
+var _signal_viz_dock: EditorDock = null
+var _signal_viz_canvas: Control = null
+var _signal_viz_dock_visible: bool = false
+
 # ------------------------------------------------------------------ lifecycle
 
 ## Called when the addon is enabled in the editor.
@@ -65,8 +71,11 @@ func _enter_tree() -> void:
 	_xebug_tool_submenu.add_item("Xebug Console")
 	_xebug_tool_submenu.add_separator()
 	_xebug_tool_submenu.add_item("Lines of Code...", LOC_ID_OPEN_PANEL)
+	_xebug_tool_submenu.add_item("Signal Visualizer", SIGNAL_VIZ_ID)
 
 	add_tool_submenu_item("Xebug", _xebug_tool_submenu)
+
+	_create_signal_viz_dock()
 
 
 ## Called when the addon is disabled in the editor.
@@ -81,12 +90,19 @@ func _exit_tree() -> void:
 		_loc_panel.queue_free()
 		_loc_panel = null
 	_loc_checkboxes.clear()
+	if _signal_viz_dock != null:
+		remove_dock(_signal_viz_dock)
+		_signal_viz_dock.queue_free()
+		_signal_viz_dock = null
+		_signal_viz_canvas = null
 
 # ------------------------------------------------------------------ submenu handler
 
 func _on_xebug_submenu_id_pressed(id: int) -> void:
 	if id == LOC_ID_OPEN_PANEL:
 		_open_loc_panel()
+	elif id == SIGNAL_VIZ_ID:
+		_open_signal_viz_dock()
 
 # ------------------------------------------------------------------ LOC panel
 
@@ -529,3 +545,118 @@ func _on_file_extensions_saved(text_edit: TextEdit, dialog: AcceptDialog) -> voi
 				cleaned.append(s)
 		_loc_config["file_extensions"] = cleaned
 	dialog.queue_free()
+
+
+# ── Signal Visualizer Dock ────────────────────────────────────────
+
+
+func _create_signal_viz_dock() -> void:
+	_signal_viz_canvas = _build_signal_viz_panel()
+
+	_signal_viz_dock = EditorDock.new()
+	_signal_viz_dock.title = "Signal Visualizer"
+	_signal_viz_dock.default_slot = EditorDock.DOCK_SLOT_BOTTOM
+	_signal_viz_dock.add_child(_signal_viz_canvas)
+	add_dock(_signal_viz_dock)
+	_signal_viz_dock.visible = false
+
+
+func _open_signal_viz_dock() -> void:
+	if _signal_viz_dock == null:
+		return
+	_signal_viz_dock.visible = true
+	_refresh_signal_viz()
+
+
+func _build_signal_viz_panel() -> Control:
+	var canvas_script: GDScript = load("res://addons/xebug_command_console/scripts/signal_viz_canvas.gd") as GDScript
+	if canvas_script == null:
+		push_warning("SignalViz: could not load canvas script")
+		return Control.new()
+
+	var canvas: Control = canvas_script.new()
+	canvas.name = "SignalVizCanvas"
+	canvas.anchor_right = 1.0
+	canvas.anchor_bottom = 1.0
+
+	return canvas
+
+
+func _refresh_signal_viz() -> void:
+	if _signal_viz_canvas == null:
+		return
+	if not _signal_viz_canvas.has_method("set_tree_data"):
+		return
+
+	var tools_script: GDScript = load("res://addons/xebug_command_console/scripts/signal_source_tools.gd") as GDScript
+	var audit_script: GDScript = load("res://addons/xebug_command_console/scripts/signal_health_audit.gd") as GDScript
+	if tools_script == null or audit_script == null:
+		return
+
+	var tools: RefCounted = tools_script.new()
+	var scan: Dictionary = tools.scan_project()
+	var tree: Dictionary = _build_tree_from_scan(scan, tools)
+	var auditor: RefCounted = audit_script.new()
+	var audit_report: Dictionary = auditor.audit(scan)
+
+	_signal_viz_canvas.call("set_tree_data", tree)
+	_signal_viz_canvas.call("set_signal_data", audit_report, scan)
+
+
+func _build_tree_from_scan(scan: Dictionary, _tools: RefCounted) -> Dictionary:
+	var root: Dictionary = {
+		"name": "res://",
+		"path": "res://",
+		"is_dir": true,
+		"is_file": false,
+		"file_type": "",
+		"children": [],
+		"signal_count": 0,
+		"connection_count": 0
+	}
+
+	var cache: Dictionary = {"res://": root}
+
+	for file_scan: Dictionary in scan.get("files", []):
+		var file_path: String = String(file_scan.get("path", ""))
+		if file_path.is_empty():
+			continue
+		var rel: String = file_path.trim_prefix("res://")
+		var parts: PackedStringArray = rel.split("/", false)
+		var current: Dictionary = root
+		var built: String = "res://"
+
+		for i: int in range(parts.size()):
+			var part: String = parts[i]
+			built = "%s%s%s" % [built, "" if built.ends_with("/") else "/", part]
+			var is_last: bool = i == parts.size() - 1
+
+			if is_last:
+				var node: Dictionary = {
+					"name": part,
+					"path": built,
+					"is_dir": false,
+					"is_file": true,
+					"file_type": String(file_scan.get("type", "")),
+					"children": [],
+					"signal_count": file_scan.get("declared", []).size(),
+					"connection_count": file_scan.get("connections", []).size()
+				}
+				current["children"].append(node)
+			else:
+				if not cache.has(built):
+					var dir_node: Dictionary = {
+						"name": part,
+						"path": built,
+						"is_dir": true,
+						"is_file": false,
+						"file_type": "",
+						"children": [],
+						"signal_count": 0,
+						"connection_count": 0
+					}
+					current["children"].append(dir_node)
+					cache[built] = dir_node
+				current = cache[built]
+
+	return root
