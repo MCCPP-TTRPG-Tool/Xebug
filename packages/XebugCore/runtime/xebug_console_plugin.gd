@@ -569,12 +569,7 @@ func _open_signal_viz_dock() -> void:
 
 
 func _build_signal_viz_panel() -> Control:
-	var canvas_script: GDScript = load("res://addons/xebug_command_console/scripts/signal_viz_canvas.gd") as GDScript
-	if canvas_script == null:
-		push_warning("SignalViz: could not load canvas script")
-		return Control.new()
-
-	var canvas: Control = canvas_script.new()
+	var canvas: Control = SignalVizCanvas.new()
 	canvas.name = "SignalVizCanvas"
 	canvas.anchor_right = 1.0
 	canvas.anchor_bottom = 1.0
@@ -588,15 +583,10 @@ func _refresh_signal_viz() -> void:
 	if not _signal_viz_canvas.has_method("set_tree_data"):
 		return
 
-	var tools_script: GDScript = load("res://addons/xebug_command_console/scripts/signal_source_tools.gd") as GDScript
-	var audit_script: GDScript = load("res://addons/xebug_command_console/scripts/signal_health_audit.gd") as GDScript
-	if tools_script == null or audit_script == null:
-		return
-
-	var tools: RefCounted = tools_script.new()
+	var tools: SignalSourceTools = SignalSourceTools.new()
 	var scan: Dictionary = tools.scan_project()
 	var tree: Dictionary = _build_tree_from_scan(scan, tools)
-	var auditor: RefCounted = audit_script.new()
+	var auditor: SignalHealthAudit = SignalHealthAudit.new()
 	var audit_report: Dictionary = auditor.audit(scan)
 
 	_signal_viz_canvas.call("set_tree_data", tree)

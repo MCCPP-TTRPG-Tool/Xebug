@@ -14,3 +14,6 @@ packages/XebugLSP/tests/
 # OS files
 Thumbs.db
 .DS_Store
+
+# Assembled release artifacts
+dist/

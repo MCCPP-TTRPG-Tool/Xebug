@@ -26,28 +26,41 @@ runtime entry points resolve their siblings through that `res://` path.
 ## 2. Package layout
 
 ```
-packages/Xebug/
-├── xebug_console.gd            singleton: registry, dispatch, overlay UI
-├── xebug_console_plugin.gd     EditorPlugin: input action, tools menu, docks
-├── xebug_module.gd             base class for auto-discovered modules
-├── xebug_inspector.gd          scene-tree browser
-├── xebug_profiler.gd           performance overlay
-├── xebug_script_analyzer.gd    regex GDScript tokenizer
-├── xebug_logger.gd             structured log viewer
-├── xebug_input_monitor.gd      input event capture
-├── xebug_network_monitor.gd    multiplayer peer tracker
-├── modules/
-│   ├── README.md
-│   └── xebug_signal_viz.gd     signal audit + visualizer overlay
-├── scripts/
-│   ├── signal_viz_canvas.gd    custom-drawn tree/hub/arrow canvas
-│   ├── signal_source_tools.gd  regex static scanner
-│   └── signal_health_audit.gd  healthy/orphaned/broken classification
-└── tests/                      headless test suites + test_runner.tscn
+packages/
+├── XebugCore/                  canonical shared library (not installed as-is)
+│   ├── runtime/
+│   │   ├── xebug_console.gd          singleton: registry, dispatch, overlay UI
+│   │   ├── xebug_console_plugin.gd   EditorPlugin: input action, tools menu, docks
+│   │   ├── xebug_module.gd           base class for auto-discovered modules
+│   │   ├── xebug_inspector.gd        scene-tree browser
+│   │   ├── xebug_profiler.gd         performance overlay
+│   │   ├── xebug_script_analyzer.gd  regex GDScript tokenizer
+│   │   ├── xebug_logger.gd           structured log viewer
+│   │   ├── xebug_input_monitor.gd    input event capture
+│   │   └── xebug_network_monitor.gd  multiplayer peer tracker
+│   ├── debug/
+│   │   ├── xebug_debug_value.gd      shared typed value model
+│   │   ├── xebug_watch.gd             watch definition
+│   │   ├── xebug_watch_store.gd       watch persistence
+│   │   ├── xebug_breakpoint.gd        breakpoint record
+│   │   └── xebug_breakpoint_store.gd  breakpoint persistence
+│   ├── modules/
+│   │   ├── README.md
+│   │   ├── xebug_debugger.gd         eval, watches, logpoints, breakpoints
+│   │   └── xebug_signal_viz.gd       signal audit + visualizer overlay
+│   ├── scripts/
+│   │   ├── signal_viz_canvas.gd      custom-drawn tree/hub/arrow canvas
+│   │   ├── signal_source_tools.gd    regex static scanner
+│   │   └── signal_health_audit.gd    healthy/orphaned/broken classification
+│   └── tests/                        headless test suites + test_runner.tscn
+├── Xebug/                       standalone product shell (plugin.cfg, README)
+├── XebugDream/                  DreamEngine adapter/product shell
+└── XebugLSP/                    optional alpha editor addon
 ```
 
-`packages/XebugLSP/` is independent and optional; it integrates with
-`XebugConsole` when both packages are present.
+`tools/assemble_addons.sh` composes `XebugCore` + the shells into `dist/`
+artifacts: standalone (`addons/xebug_command_console/`), Dream adapter, and
+Dream bundle. Only one `XebugCore` copy may be installed per project.
 
 ---
 
@@ -168,6 +181,7 @@ Command history is persisted to `user://xebug_history.json`.
 | Input Monitor | `xebug_input_monitor.gd` | `input.*` |
 | Network Monitor | `xebug_network_monitor.gd` | `net.*` |
 | Signal Visualizer | `modules/xebug_signal_viz.gd` | `signal.*` |
+| Debug Tooling | `modules/xebug_debugger.gd` | `dbg.*`, `watch.*`, `log.point`, `break.*` |
 
 Each tool owns its own overlay/state and registers commands through
 `XebugConsole`. The exception is the Signal Visualizer, which is discovered as a
@@ -240,7 +254,7 @@ The plugin never owns runtime state; the console and companion tools do.
 - `tests/test_runner.tscn` / `test_runner.gd` discover and run every
   `test_*` method in `*_test.gd` under `tests/`.
 - Each test returns `{ok: bool, message: String}`.
-- Current coverage: 14 suites, 132 tests. Run headless with:
+- Current coverage: 15 suites, 140 tests. Run headless with:
   ```
   godot --path <project> --headless res://addons/xebug_command_console/tests/test_runner.tscn
   ```

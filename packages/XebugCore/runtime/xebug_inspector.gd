@@ -40,10 +40,11 @@ var _refresh_timer: Timer = null
 var _populated_node_count: int = 0
 
 var _last_selected_path: String = ""
+var _edit_history: Array[Dictionary] = []
 
 
 static func instance():
-	var live_instance = peek_instance()
+	var live_instance: XebugInspector = peek_instance()
 	if live_instance != null:
 		return live_instance
 
@@ -55,8 +56,7 @@ static func instance():
 		return null
 
 	_instantiation_in_progress = true
-	var self_script: GDScript = load("res://addons/xebug_command_console/xebug_inspector.gd")
-	var new_instance = self_script.new()
+	var new_instance: Node = XebugInspector.new()
 	new_instance.name = "XebugInspector"
 	_instance_ref = new_instance
 	scene_tree.root.add_child(new_instance)
@@ -103,6 +103,15 @@ func _register_commands() -> void:
 	register_command("inspect.property", Callable(self, "_cmd_inspect_property"),
 		"Reads a single property from a node by path.",
 		"inspect.property <node_path> <property_name>")
+	register_command("inspect.set", Callable(self, "_cmd_inspect_set"),
+		"Writes a property on a node. Requires --confirm.",
+		"inspect.set <node_path> <property_name> <value> --confirm")
+	register_command("inspect.undo", Callable(self, "_cmd_inspect_undo"),
+		"Reverts the most recent inspect.set edit.",
+		"inspect.undo")
+	var console: XebugConsole = XebugConsole.peek_instance()
+	if console != null:
+		console.set_command_permission("inspect.set", "destructive")
 
 
 func _cmd_inspect_scene(_args: PackedStringArray) -> Dictionary:
@@ -137,6 +146,89 @@ func _cmd_inspect_property(args: PackedStringArray) -> Dictionary:
 	var value: Variant = node.get(prop_name)
 	var value_str: String = _format_value(value)
 	return {"ok": true, "command": "inspect.property", "message": "%s.%s = %s" % [node_path_str, prop_name, value_str]}
+
+
+func _cmd_inspect_set(args: PackedStringArray) -> Dictionary:
+	if args.size() < 3:
+		return {"ok": false, "command": "inspect.set",
+			"message": "Usage: inspect.set <node_path> <property_name> <value> --confirm"}
+	var node_path_str: String = args[0]
+	var prop_name: String = args[1]
+	var text: String = ""
+	for i: int in range(2, args.size()):
+		if not text.is_empty():
+			text += " "
+		text += args[i]
+	var root: Window = _get_scene_root()
+	if root == null:
+		return {"ok": false, "command": "inspect.set", "message": "Scene tree root not available."}
+	var node: Node = root.get_node_or_null(NodePath(node_path_str))
+	if node == null:
+		return {"ok": false, "command": "inspect.set", "message": "Node not found: %s" % node_path_str}
+	if not (prop_name in node):
+		return {"ok": false, "command": "inspect.set", "message": "Property '%s' not found on %s" % [prop_name, node_path_str]}
+	var old_value: Variant = node.get(prop_name)
+	var coerced: Dictionary = _coerce_value(old_value, text)
+	if not bool(coerced.get("ok", false)):
+		return {"ok": false, "command": "inspect.set", "message": String(coerced.get("error", "Invalid value."))}
+	var new_value: Variant = coerced.get("value", null)
+	_edit_history.append({
+		"instance_id": node.get_instance_id(),
+		"property": prop_name,
+		"old": old_value,
+		"new": new_value,
+	})
+	if _edit_history.size() > 50:
+		_edit_history.pop_front()
+	node.set(prop_name, new_value)
+	return {"ok": true, "command": "inspect.set",
+		"message": "Set %s.%s = %s (was %s)." % [
+			node_path_str, prop_name, _format_value(new_value), _format_value(old_value)]}
+
+
+func _cmd_inspect_undo(_args: PackedStringArray) -> Dictionary:
+	if _edit_history.is_empty():
+		return {"ok": false, "command": "inspect.undo", "message": "Nothing to undo."}
+	var entry: Dictionary = _edit_history.pop_back()
+	var node: Object = instance_from_id(int(entry.get("instance_id", 0)))
+	if node == null or not is_instance_valid(node) or not (node is Node):
+		return {"ok": false, "command": "inspect.undo", "message": "Edited node no longer exists."}
+	var prop_name: String = String(entry.get("property", ""))
+	var old_value: Variant = entry.get("old", null)
+	if not (prop_name in node):
+		return {"ok": false, "command": "inspect.undo", "message": "Property no longer exists: %s" % prop_name}
+	node.set(prop_name, old_value)
+	return {"ok": true, "command": "inspect.undo",
+		"message": "Reverted %s to %s." % [prop_name, _format_value(old_value)]}
+
+
+func _coerce_value(current: Variant, text: String) -> Dictionary:
+	var trimmed: String = text.strip_edges()
+	match typeof(current):
+		TYPE_BOOL:
+			var lowered: String = trimmed.to_lower()
+			if lowered in ["true", "1", "yes", "on"]:
+				return {"ok": true, "value": true}
+			if lowered in ["false", "0", "no", "off"]:
+				return {"ok": true, "value": false}
+			return {"ok": false, "error": "Expected a boolean (true/false)."}
+		TYPE_INT:
+			if not trimmed.is_valid_int():
+				return {"ok": false, "error": "Expected an integer."}
+			return {"ok": true, "value": int(trimmed)}
+		TYPE_FLOAT:
+			if not trimmed.is_valid_float():
+				return {"ok": false, "error": "Expected a number."}
+			return {"ok": true, "value": float(trimmed)}
+		TYPE_STRING:
+			return {"ok": true, "value": trimmed}
+		TYPE_STRING_NAME:
+			return {"ok": true, "value": StringName(trimmed)}
+		_:
+			var parsed: Variant = str_to_var(trimmed)
+			if parsed == null and trimmed != "null":
+				return {"ok": false, "error": "Could not parse value for type %s." % type_string(typeof(current))}
+			return {"ok": true, "value": parsed}
 
 
 func _get_scene_root() -> Window:

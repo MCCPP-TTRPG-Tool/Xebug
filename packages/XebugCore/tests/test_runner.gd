@@ -39,7 +39,7 @@ func _run_all_tests() -> void:
 
 func _run_test_file(path: String) -> void:
 	var script: GDScript = load(path) as GDScript
-	if script == null:
+	if script == null or not script.can_instantiate():
 		printerr("FAIL: Cannot load test script: ", path)
 		_errors += 1
 		return

@@ -163,6 +163,10 @@ static var _instantiation_in_progress: bool = false
 var _modules: Dictionary = {}
 ## Whether the modules directory has been scanned.
 var _modules_scanned: bool = false
+## Live optional providers discovered from addon manifests.
+var _providers: Array[Object] = []
+## Whether addon provider manifests have been scanned.
+var _providers_scanned: bool = false
 ## Command aliases mapping alias_name → command_name.
 var _aliases: Dictionary = {}
 ## Command permissions mapping command_name → permission_level ("safe", "risky", "destructive").
@@ -185,7 +189,7 @@ static func instance() -> Node:
 		return null
 
 	_instantiation_in_progress = true
-	var new_instance: Node = load("res://addons/xebug_command_console/xebug_console.gd").new()
+	var new_instance: Node = XebugConsole.new()
 	new_instance.name = "XebugConsole"
 	_instance_ref = new_instance
 	scene_tree.root.add_child(new_instance)
@@ -206,6 +210,7 @@ func _ready() -> void:
 	_instance_ref = self
 	_register_builtin_commands()
 	_scan_modules()
+	_scan_providers()
 	_load_history()
 	set_process_input(true)
 	set_process_unhandled_input(true)
@@ -402,7 +407,7 @@ func _scan_modules() -> void:
 		return
 	_modules_scanned = true
 
-	var modules_path: String = "res://addons/xebug_command_console/modules/"
+	var modules_path: String = get_script().resource_path.get_base_dir().path_join("modules")
 	var dir: DirAccess = DirAccess.open(modules_path)
 	if dir == null:
 		return
@@ -411,7 +416,7 @@ func _scan_modules() -> void:
 	var file_name: String = dir.get_next()
 	while not file_name.is_empty():
 		if not file_name.begins_with(".") and file_name.ends_with(".gd"):
-			var full_path: String = modules_path + file_name
+			var full_path: String = modules_path.path_join(file_name)
 			var script: GDScript = load(full_path) as GDScript
 			if script != null:
 				var instance: Node = script.new()
@@ -422,6 +427,73 @@ func _scan_modules() -> void:
 						add_child(instance)
 		file_name = dir.get_next()
 	dir.list_dir_end()
+
+
+## Scans addon roots for `xebug_provider.tres` manifests and activates them.
+## Only runs once.  Providers must expose `is_available()` and `register(console)`.
+func _scan_providers() -> void:
+	if _providers_scanned:
+		return
+	_providers_scanned = true
+
+	var addons_root: String = "res://addons"
+	var dir: DirAccess = DirAccess.open(addons_root)
+	if dir == null:
+		return
+
+	var found: Array[Dictionary] = []
+	dir.list_dir_begin()
+	var entry: String = dir.get_next()
+	while not entry.is_empty():
+		if dir.current_is_dir() and not entry.begins_with("."):
+			var manifest_path: String = addons_root.path_join(entry).path_join("xebug_provider.tres")
+			if ResourceLoader.exists(manifest_path):
+				var manifest: XebugProviderManifest = load(manifest_path) as XebugProviderManifest
+				if manifest != null and manifest.provider_script != null:
+					found.append({"manifest": manifest, "path": manifest_path})
+		entry = dir.get_next()
+	dir.list_dir_end()
+
+	found.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		var left: XebugProviderManifest = a["manifest"] as XebugProviderManifest
+		var right: XebugProviderManifest = b["manifest"] as XebugProviderManifest
+		return left.priority < right.priority
+	)
+	for item: Dictionary in found:
+		_activate_provider(item["manifest"] as XebugProviderManifest)
+
+
+func _activate_provider(manifest: XebugProviderManifest) -> void:
+	var provider: Object = manifest.provider_script.new()
+	if provider == null:
+		return
+	if not provider.has_method("is_available") or not provider.has_method("register"):
+		push_warning("Xebug: provider %s is missing is_available()/register()." % String(manifest.provider_id))
+		return
+	if not bool(provider.call("is_available")):
+		return
+	if provider.get("provider_id") == null:
+		provider.set("provider_id", manifest.provider_id)
+	provider.call("register", self)
+	_providers.append(provider)
+	if provider is Node:
+		var provider_node: Node = provider as Node
+		provider_node.name = "XebugProvider_%s" % String(manifest.provider_id)
+		add_child(provider_node)
+
+
+## Returns a live optional provider by id, or null.
+func get_provider(provider_id: String) -> Object:
+	for provider: Object in _providers:
+		var live_id: Variant = provider.get("provider_id")
+		if live_id != null and String(live_id) == provider_id:
+			return provider
+	return null
+
+
+## Returns all live optional providers.
+func get_providers() -> Array[Object]:
+	return _providers
 
 
 ## Parses a command line into tokens, respecting double-quoted strings as single tokens.
@@ -1359,7 +1431,7 @@ func _cmd_modules(args: PackedStringArray) -> Dictionary:
 		return {
 			"ok": true,
 			"command": "modules",
-			"message": "No modules registered.  Drop a module script in res://addons/xebug_command_console/modules/ to add one.",
+			"message": "No modules registered.  Drop a module script in the addon's modules/ directory to add one.",
 			"modules": []
 		}
 

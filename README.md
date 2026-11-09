@@ -12,7 +12,9 @@ XebugConsole.instance()   # That's it. No autoload. No project settings.
 
 | Package | Path | Purpose |
 |---------|------|---------|
-| **Xebug** | `packages/Xebug/` | Runtime console, 7 companion tools, 132 tests |
+| **XebugCore** | `packages/XebugCore/` | Shared runtime, debug models, UI, and tests (canonical source) |
+| **Xebug** | `packages/Xebug/` | Standalone product shell; assembled with XebugCore |
+| **XebugDream** | `packages/XebugDream/` | DreamEngine-aware adapter/product shell |
 | **XebugLSP** | `packages/XebugLSP/` | *(optional, alpha)* Editor plugin — LSP client, debug client, 4 dockable panels, Xebug console bridge, code metrics engine |
 
 Both are standalone and zero-dependency.  XebugLSP integrates with Xebug automatically if both are enabled.
@@ -26,8 +28,8 @@ Both are standalone and zero-dependency.  XebugLSP integrates with Xebug automat
 - **Lazy singleton** — call `XebugConsole.instance()` from anywhere; no autoload configuration
 - **In-game overlay** — draggable, resizable, minimizable console panel with BBCode output
 - **7 built-in commands** — `help`, `commands`, `inspect`, `history.clear`, `search`, `search.clear`, `providers`
-- **7 companion tools** — inspector, profiler, script analyzer, logger, input monitor, network monitor, signal visualizer
-- **132 tests** across 14 test suites
+- **8 companion tools** — inspector, profiler, script analyzer, logger, input monitor, network monitor, signal visualizer, debug tooling
+- **140 tests** across 15 test suites
 - **Zero dependencies** — pure GDScript, no C#, no GDExtension
 
 ### XebugLSP Addon *(new in v1.1.0 — alpha)*
@@ -46,11 +48,24 @@ Both are standalone and zero-dependency.  XebugLSP integrates with Xebug automat
 
 ### Xebug (required)
 
-1. Copy `packages/Xebug/` into your project's `addons/xebug_command_console/`.
-2. Enable the plugin in **Project → Project Settings → Plugins**.
-3. Open the console with the `` ` `` key (backtick), or call `XebugConsole.instance()`.
+1. Build the standalone artifact: `tools/assemble_addons.sh standalone`.
+2. Copy `dist/xebug-standalone/addons/xebug_command_console/` into your project's `addons/xebug_command_console/`.
+3. Enable the plugin in **Project → Project Settings → Plugins**.
+4. Open the console with the `` ` `` key (backtick), or call `XebugConsole.instance()`.
 
 The editor plugin auto-registers the `DEBUG_CONSOLE` input action on first enable.
+
+### XebugDream (DreamEngine, optional)
+
+- **Capability-probed `dream.*` namespace** — registers only when the DreamEngine singleton is present
+- **Read-only engine observability** — flags, event bus, save slots/timeline/replay, ECS worlds/entities/components, telemetry
+- **Stock-Godot safe** — duck-typed adapters parse and import without DreamEngine
+
+1. Build the adapter: `tools/assemble_addons.sh dream-adapter` (or `dream-bundle` for a self-contained install).
+2. Copy `dist/xebug-dream-adapter/addons/xebug_dream/` into your project's `addons/xebug_dream/` (composed install; requires the standalone Xebug addon).
+3. Enable the plugin in **Project → Project Settings → Plugins**.
+
+Never install two XebugCore copies in one project.
 
 ### XebugLSP (optional)
 
@@ -102,6 +117,7 @@ All tools initialize lazily on first use. No setup required.
 | **Input Monitor** | `xebug_input_monitor.gd` | `input.toggle`, `input.snapshot`, `input.clear`, `input.filter` |
 | **Network Monitor** | `xebug_network_monitor.gd` | `net.toggle`, `net.snapshot`, `net.clear`, `net.status`, `net.log` |
 | **Signal Visualizer** | `modules/xebug_signal_viz.gd` | `signal.audit`, `signal.orphans`, `signal.verify`, `signal.list`, `signal.scan`, `signal.watch`, `signal.watching`, `signal.viz` |
+| **Debug Tooling** | `modules/xebug_debugger.gd` | `dbg.eval`, `dbg.watch.*`, `watch.property`, `log.point`, `break.*`, `xebug.capabilities`, `dbg.session` |
 
 ---
 

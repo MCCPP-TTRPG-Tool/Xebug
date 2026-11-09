@@ -72,8 +72,7 @@ static func instance():
 		return null
 
 	_instantiation_in_progress = true
-	var self_script: GDScript = load("res://addons/xebug_command_console/xebug_logger.gd")
-	var new_instance = self_script.new()
+	var new_instance: Node = XebugLogger.new()
 	new_instance.name = "XebugLogger"
 	_instance_ref = new_instance
 	scene_tree.root.add_child(new_instance)

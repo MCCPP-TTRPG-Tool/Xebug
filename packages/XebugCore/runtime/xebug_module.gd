@@ -1,7 +1,7 @@
 ## Base class for Xebug companion modules.
 ##
 ## Extend this class to create a module that auto-registers with XebugConsole.
-## Place the module script in [code]res://addons/xebug_command_console/modules/[/code]
+## Place the module script in the addon's [code]modules/[/code] directory
 ## and it will be auto-discovered at console initialization.  No manual wiring required.
 ##
 ## [b]Subclass contract:[/b]

@@ -20,10 +20,11 @@ scene tree is freed.
 
 ## Setup
 
-1. Copy the `Xebug/` addon folder into your project as `addons/xebug_command_console/`.
-2. Enable the plugin in **Project → Project Settings → Plugins**.
-3. The plugin auto-registers the `DEBUG_CONSOLE` input action (default key: backtick `` ` ``). No manual Input Map setup is required.
-4. Call `XebugConsole.instance()` from any script to initialize.
+1. Build the standalone artifact: `tools/assemble_addons.sh standalone`.
+2. Copy `dist/xebug-standalone/addons/xebug_command_console/` into your project's `addons/` directory.
+3. Enable the plugin in **Project → Project Settings → Plugins**.
+4. The plugin auto-registers the `DEBUG_CONSOLE` input action (default key: backtick `` ` ``). No manual Input Map setup is required.
+5. Call `XebugConsole.instance()` from any script to initialize.
 
 ---
 
@@ -89,6 +90,7 @@ All register via the same `XebugConsole.register_command()` API.
 | **XebugInputMonitor** | `input.toggle`, `input.snapshot`, `input.clear`, `input.filter` | 10 |
 | **XebugNetworkMonitor** | `net.toggle`, `net.snapshot`, `net.clear`, `net.status`, `net.log` | 10 |
 | **XebugSignalViz** | `signal.audit`, `signal.orphans`, `signal.verify`, `signal.list`, `signal.scan`, `signal.watch`, `signal.watching`, `signal.viz` | 5 |
+| **XebugDebugger** | `dbg.eval`, `dbg.watch.*`, `watch.property`, `log.point`, `break.*`, `xebug.capabilities`, `dbg.session` | 8 |
 
 ---
 
@@ -153,7 +155,7 @@ Detailed guide: [`COMMAND_AUTHORING.md`](COMMAND_AUTHORING.md)
 
 ## Tests
 
-132 tests across 14 suites, run via `test_runner.tscn`:
+140 tests across 15 suites, run via `test_runner.tscn`:
 
 | Suite | Coverage |
 |-------|----------|
@@ -171,6 +173,7 @@ Detailed guide: [`COMMAND_AUTHORING.md`](COMMAND_AUTHORING.md)
 | `input_monitor_test.gd` | Input event capture commands |
 | `network_monitor_test.gd` | Network peer event commands |
 | `signal_viz_test.gd` | View transform, zoom anchoring, path/anchor consistency, string hygiene |
+| `debug_tooling_test.gd` | Eval, watches, property watchpoints, breakpoint store, inspect.set/undo |
 
 **Run headless:**
 
