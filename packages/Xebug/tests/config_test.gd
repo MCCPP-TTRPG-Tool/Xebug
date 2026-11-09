@@ -156,7 +156,6 @@ func test_theme_api_chain() -> Dictionary:
 	console.set_console_theme(theme)
 	console.set_panel_color(Color.DARK_GREEN)
 	var font: SystemFont = SystemFont.new()
-	font.font_size = 14
 	console.set_output_font(font)
 	return {"ok": true, "message": "theme API chain works"}
 

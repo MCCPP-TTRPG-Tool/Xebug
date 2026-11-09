@@ -913,7 +913,7 @@ func _on_input_gui_input(event: InputEvent) -> void:
 			var pos: int = _input_line.caret_column
 			var txt: String = _input_line.text
 			_input_line.text = txt.substr(0, pos) + "\n" + txt.substr(pos)
-			_input_line.caret_column = pos + 1
+			_input_line.set_caret_column(pos + 1)
 		return
 
 	# Enter alone: submit the command.
@@ -950,7 +950,7 @@ func _save_history() -> void:
 	var file: FileAccess = FileAccess.open(HISTORY_FILE, FileAccess.WRITE)
 	if file == null:
 		return
-		var data: Array = []
+	var data: Array = []
 	for i in range(_command_history.size()):
 		data.append(_command_history[i])
 	file.store_string(JSON.stringify(data))
@@ -966,7 +966,7 @@ func _load_history() -> void:
 	file.close()
 	if text.is_empty():
 		return
-		var json: JSON = JSON.new()
+	var json: JSON = JSON.new()
 	var parse_result: int = json.parse(text)
 	if parse_result != OK:
 		return
@@ -1022,10 +1022,10 @@ func _recall_history(direction: int) -> void:
 	_history_index = clampi(_history_index + direction, 0, _command_history.size())
 	if _history_index >= _command_history.size():
 		_input_line.text = ""
-		_input_line.caret_column = _input_line.text.length()
+		_input_line.set_caret_column(_input_line.text.length())
 		return
 	_input_line.text = _command_history[_history_index]
-	_input_line.caret_column = _input_line.text.length()
+	_input_line.set_caret_column(_input_line.text.length())
 
 
 func _append_output_line(line: String) -> void:
@@ -1096,8 +1096,10 @@ func _close_search() -> void:
 
 
 ## Called when the search input text changes — updates the filter pattern.
-func _on_search_text_changed(new_text: String) -> void:
-	_search_pattern = new_text
+func _on_search_text_changed() -> void:
+	if _search_input == null:
+		return
+	_search_pattern = _search_input.text
 	_render_output()
 
 
@@ -1132,7 +1134,8 @@ func clear_output_lines() -> void:
 		_output_label.text = ""
 
 
-func _on_input_text_changed(new_text: String) -> void:
+func _on_input_text_changed() -> void:
+	var new_text: String = _input_line.text
 	_update_command_hint(new_text)
 	# Auto-expand input height when multi-line content is detected.
 	if _input_line == null:
@@ -1170,7 +1173,7 @@ func _apply_autocomplete() -> void:
 	parts[0] = matches[0]
 	var rebuilt: String = " ".join(parts)
 	_input_line.text = rebuilt
-	_input_line.caret_column = rebuilt.length()
+	_input_line.set_caret_column(rebuilt.length())
 	_update_command_hint(rebuilt)
 
 
@@ -1244,7 +1247,7 @@ func _on_hint_meta_clicked(meta: Variant) -> void:
 	else:
 		insertion = " " + token
 	_input_line.text = before + insertion + (" " + after if not after.is_empty() else "")
-	_input_line.caret_column = (before + insertion).length()
+	_input_line.set_caret_column((before + insertion).length())
 	_input_line.grab_focus()
 	_update_command_hint(_input_line.text)
 

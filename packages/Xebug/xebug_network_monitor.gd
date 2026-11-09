@@ -86,7 +86,7 @@ func _connect_multiplayer_signals() -> void:
 	var tree: SceneTree = get_tree()
 	if tree == null:
 		return
-	var mp = tree.multiplayer
+	var mp: MultiplayerAPI = tree.get_multiplayer()
 	if mp == null:
 		return
 	if not mp.connected_to_server.is_connected(_on_connected_to_server):
@@ -105,7 +105,7 @@ func _disconnect_multiplayer_signals() -> void:
 	var tree: SceneTree = get_tree()
 	if tree == null:
 		return
-	var mp = tree.multiplayer
+	var mp: MultiplayerAPI = tree.get_multiplayer()
 	if mp == null:
 		return
 	if mp.connected_to_server.is_connected(_on_connected_to_server):
@@ -313,7 +313,7 @@ func _cmd_status(_args: PackedStringArray) -> Dictionary:
 	var tree: SceneTree = get_tree()
 	if tree == null:
 		return {"ok": false, "command": "net.status", "message": "Scene tree not available."}
-	var mp = tree.multiplayer
+	var mp: MultiplayerAPI = tree.get_multiplayer()
 	if mp == null:
 		return {"ok": true, "command": "net.status",
 			"message": "No MultiplayerAPI instance. Multiplayer not configured."}
