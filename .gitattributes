@@ -1,0 +1,16 @@
+# Normalize text files to LF in the repository and working tree.
+# Godot resaves scripts with the platform default; this keeps diffs stable
+# across Windows and Linux checkouts.
+* text=auto eol=lf
+
+*.gd    text eol=lf
+*.tscn  text eol=lf
+*.tres  text eol=lf
+*.cfg   text eol=lf
+*.uid   text eol=lf
+*.md    text eol=lf
+*.json  text eol=lf
+*.yml   text eol=lf
+*.yaml  text eol=lf
+LICENSE text eol=lf
+.gitignore text eol=lf
