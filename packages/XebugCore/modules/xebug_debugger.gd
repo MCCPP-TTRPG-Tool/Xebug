@@ -63,6 +63,18 @@ func _register_commands() -> void:
 		"Disables a breakpoint by id.", "break.disable <id>")
 	register_command("break.status", Callable(self, "_cmd_break_status"),
 		"Shows breakpoint backend status.", "break.status")
+	register_command("debug.status", Callable(self, "_cmd_debug_status"),
+		"Shows the engine debugger stepping state.", "debug.status")
+	register_command("debug.pause", Callable(self, "_cmd_debug_pause"),
+		"Enters the engine debug loop (requires an attached editor debugger).", "debug.pause")
+	register_command("debug.resume", Callable(self, "_cmd_debug_resume"),
+		"Clears stepping state so execution continues to the next breakpoint.", "debug.resume")
+	register_command("debug.step_in", Callable(self, "_cmd_debug_step_in"),
+		"Arms step-into for the next line (editor resumes a paused frame).", "debug.step_in")
+	register_command("debug.step_over", Callable(self, "_cmd_debug_step_over"),
+		"Arms step-over for the next line (editor resumes a paused frame).", "debug.step_over")
+	register_command("debug.step_out", Callable(self, "_cmd_debug_step_out"),
+		"Arms step-out for the next line (editor resumes a paused frame).", "debug.step_out")
 	register_command("dbg.ui", Callable(self, "_cmd_ui"),
 		"Opens, closes, or toggles the debug workspace overlay.", "dbg.ui [open|close|toggle]")
 	register_command("dbg.palette", Callable(self, "_cmd_palette"),
@@ -534,6 +546,65 @@ func _cmd_break_status(_args: PackedStringArray) -> Dictionary:
 		],
 		"engine_active": _engine_active(),
 		"breakpoints": _breakpoint_store.size(),
+	}
+
+
+# ── Execution control ────────────────────────────────────────────────
+
+
+func _cmd_debug_status(_args: PackedStringArray) -> Dictionary:
+	var data: Dictionary = {"active": _engine_active(), "lines_left": 0, "depth": 0, "skipping": false}
+	if _engine_active():
+		data["lines_left"] = EngineDebugger.get_lines_left()
+		data["depth"] = EngineDebugger.get_depth()
+		data["skipping"] = EngineDebugger.is_skipping_breakpoints()
+	return {
+		"ok": true,
+		"command": "debug.status",
+		"message": "Engine debugger: %s | lines_left=%d depth=%d" % [
+			"active" if data["active"] else "inactive",
+			int(data["lines_left"]), int(data["depth"]),
+		],
+		"data": data,
+	}
+
+
+func _cmd_debug_pause(_args: PackedStringArray) -> Dictionary:
+	if not _engine_active():
+		return _err("debug.pause", "No active engine debugger. Launch from the editor with remote debug.")
+	EngineDebugger.debug(true, false)
+	return {"ok": true, "command": "debug.pause", "message": "Resumed from the debug loop."}
+
+
+func _cmd_debug_resume(_args: PackedStringArray) -> Dictionary:
+	if not _engine_active():
+		return _err("debug.resume", "No active engine debugger.")
+	EngineDebugger.set_lines_left(-1)
+	EngineDebugger.set_depth(-1)
+	return {"ok": true, "command": "debug.resume", "message": "Stepping state cleared."}
+
+
+func _cmd_debug_step_in(_args: PackedStringArray) -> Dictionary:
+	return _arm_step("debug.step_in", -1)
+
+
+func _cmd_debug_step_over(_args: PackedStringArray) -> Dictionary:
+	return _arm_step("debug.step_over", 0)
+
+
+func _cmd_debug_step_out(_args: PackedStringArray) -> Dictionary:
+	return _arm_step("debug.step_out", 1)
+
+
+func _arm_step(p_command: String, p_depth: int) -> Dictionary:
+	if not _engine_active():
+		return _err(p_command, "No active engine debugger. The editor must attach before stepping.")
+	EngineDebugger.set_depth(p_depth)
+	EngineDebugger.set_lines_left(1)
+	return {
+		"ok": true,
+		"command": p_command,
+		"message": "Stepping armed (depth=%d). The editor's Continue resumes a paused frame." % p_depth,
 	}
 
 

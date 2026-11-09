@@ -301,6 +301,11 @@ column reads remain.
 
 ### Phase A5 — Engine debug control (fork)
 
+**M5a implemented (2026-11-09):** stock execution control — `debug.*` commands
+plus editor-session Continue/Step Over/Step In/Step Out/Pause using the built-in
+debug loop. **M5b:** DreamEngine `modules/dream_debug` backend, pause pump, and
+overlay-driven stepping remain.
+
 - VM/ScriptDebugger patch for conditional breakpoints, hit counts, and true data
   watchpoints; extend the debugger marshalling and DAP breakpoint fields.
 - Console-driven `debug.step_*`, `debug.run_to`, `debug.pause`.

@@ -52,3 +52,22 @@ func test_ping_and_unknown_op() -> Dictionary:
 	if bool(unknown.get("ok", true)):
 		return {"ok": false, "message": "unknown op should fail"}
 	return {"ok": true, "message": "ping and error handling work"}
+
+
+func test_debug_status_reports_inactive() -> Dictionary:
+	var result: Dictionary = XebugConsole.instance().execute_command("debug.status")
+	if not bool(result.get("ok", false)):
+		return {"ok": false, "message": "debug.status failed"}
+	var data: Dictionary = result.get("data", {})
+	if bool(data.get("active", true)):
+		return {"ok": false, "message": "engine debugger should be inactive in headless tests"}
+	return {"ok": true, "message": "debug.status reports inactive"}
+
+
+func test_debug_step_requires_active_debugger() -> Dictionary:
+	var console: XebugConsole = XebugConsole.instance()
+	for command: String in ["debug.pause", "debug.step_in", "debug.step_over", "debug.step_out"]:
+		var result: Dictionary = console.execute_command(command)
+		if bool(result.get("ok", true)):
+			return {"ok": false, "message": "%s should fail without an active debugger" % command}
+	return {"ok": true, "message": "stepping commands gate on an active debugger"}

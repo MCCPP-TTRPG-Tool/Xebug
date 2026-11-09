@@ -42,6 +42,7 @@ func _setup_session(p_session_id: int) -> void:
 	}
 	_connect_session(session, p_session_id)
 	_set_status(p_session_id, "connected")
+	_refresh_bp_labels()
 	_send(p_session_id, "session", {})
 
 
@@ -52,6 +53,17 @@ func _build_panel(p_session_id: int) -> VBoxContainer:
 	var status: Label = Label.new()
 	status.text = "Xebug: connecting…"
 	panel.add_child(status)
+
+	var controls: HBoxContainer = HBoxContainer.new()
+	panel.add_child(controls)
+	controls.add_child(_control_button("Continue", p_session_id, "continue"))
+	controls.add_child(_control_button("Step Over", p_session_id, "next"))
+	controls.add_child(_control_button("Step In", p_session_id, "step"))
+	controls.add_child(_control_button("Step Out", p_session_id, "out"))
+	controls.add_child(_control_button("Pause", p_session_id, "break"))
+
+	var bp_label: Label = Label.new()
+	panel.add_child(bp_label)
 
 	var row: HBoxContainer = HBoxContainer.new()
 	panel.add_child(row)
@@ -73,6 +85,7 @@ func _build_panel(p_session_id: int) -> VBoxContainer:
 
 	panel.set_meta("status_label", status)
 	panel.set_meta("output_label", output)
+	panel.set_meta("bp_label", bp_label)
 	send.pressed.connect(func() -> void: _on_send(p_session_id, input))
 	input.text_submitted.connect(func(_text: String) -> void: _on_send(p_session_id, input))
 	return panel
@@ -85,6 +98,24 @@ func _on_send(p_session_id: int, p_input: LineEdit) -> void:
 	_append(p_session_id, "> " + command)
 	p_input.text = ""
 	_send(p_session_id, "exec", {"command": command})
+
+
+func _control_button(p_text: String, p_session_id: int, p_command: String) -> Button:
+	var button: Button = Button.new()
+	button.text = p_text
+	button.pressed.connect(func() -> void: _send_bare(p_session_id, p_command))
+	return button
+
+
+func _send_bare(p_session_id: int, p_command: String) -> void:
+	var entry: Dictionary = _sessions.get(p_session_id, {})
+	if entry.is_empty():
+		return
+	var session: EditorDebuggerSession = entry["session"]
+	if session == null:
+		return
+	session.send_message(p_command, [])
+	_append(p_session_id, "[ctrl] " + p_command)
 
 
 func _send(p_session_id: int, p_op: String, p_args: Dictionary) -> int:
@@ -178,11 +209,25 @@ func _breakpoint_set_in_tree(p_script: Script, p_line: int, p_enabled: bool) -> 
 	if p_script == null:
 		return
 	_builtin_breakpoints["%s:%d" % [p_script.resource_path, p_line]] = p_enabled
+	_refresh_bp_labels()
 
 
 ## Clears the mirrored built-in breakpoint cache.
 func _breakpoints_cleared_in_tree() -> void:
 	_builtin_breakpoints.clear()
+	_refresh_bp_labels()
+
+
+func _refresh_bp_labels() -> void:
+	for entry: Variant in _sessions.values():
+		if not (entry is Dictionary):
+			continue
+		var panel: VBoxContainer = (entry as Dictionary).get("panel", null)
+		if panel == null:
+			continue
+		var label: Label = panel.get_meta("bp_label", null)
+		if label != null:
+			label.text = "Built-in breakpoints: %d" % _builtin_breakpoints.size()
 
 
 ## Returns the mirrored built-in breakpoints (path:line -> enabled).
