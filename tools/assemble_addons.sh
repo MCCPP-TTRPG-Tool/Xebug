@@ -48,6 +48,7 @@ copy_core() {
 	cp -r "$CORE/modules" "$dest/modules"
 	cp -r "$CORE/scripts" "$dest/scripts"
 	cp -r "$CORE/ui" "$dest/ui"
+	cp -r "$CORE/editor" "$dest/editor"
 	cp -r "$CORE/tests" "$dest/tests"
 }
 

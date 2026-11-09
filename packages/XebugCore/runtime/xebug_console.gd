@@ -167,6 +167,8 @@ var _modules_scanned: bool = false
 var _providers: Array[Object] = []
 ## Whether addon provider manifests have been scanned.
 var _providers_scanned: bool = false
+## Runtime side of the editor debug bridge.
+var _remote_channel: XebugRemoteChannel = null
 ## Command aliases mapping alias_name → command_name.
 var _aliases: Dictionary = {}
 ## Command permissions mapping command_name → permission_level ("safe", "risky", "destructive").
@@ -212,6 +214,7 @@ func _ready() -> void:
 	_scan_modules()
 	_scan_providers()
 	_load_history()
+	_remote_channel = XebugRemoteChannel.new(self)
 	if not Engine.is_editor_hint():
 		set_process_input(true)
 		set_process_unhandled_input(true)
@@ -221,9 +224,17 @@ func _ready() -> void:
 
 func _exit_tree() -> void:
 	_save_history()
+	if _remote_channel != null:
+		_remote_channel.shutdown()
+		_remote_channel = null
 	if _instance_ref == self:
 		_instance_ref = null
 	_instantiation_in_progress = false
+
+
+## Returns the editor-bridge channel, or null.
+func get_remote_channel() -> XebugRemoteChannel:
+	return _remote_channel
 
 
 ## Registers (or replaces) a command handler.

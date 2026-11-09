@@ -29,8 +29,9 @@ Both are standalone and zero-dependency.  XebugLSP integrates with Xebug automat
 - **In-game overlay** — draggable, resizable, minimizable console panel with BBCode output
 - **7 built-in commands** — `help`, `commands`, `inspect`, `history.clear`, `search`, `search.clear`, `providers`
 - **Debug workspace** — shared overlay/editor dock with live breakpoints, watches, session state, and a command palette (`dbg.ui`, `dbg.palette`)
+- **Editor bridge** — remote console requests/responses and events over Godot's debug protocol (`xebug:` capture), plus built-in breakpoint mirroring
 - **8 companion tools** — inspector, profiler, script analyzer, logger, input monitor, network monitor, signal visualizer, debug tooling
-- **145 tests** across 16 test suites
+- **149 tests** across 17 test suites
 - **Zero dependencies** — pure GDScript, no C#, no GDExtension
 
 ### XebugLSP Addon *(new in v1.1.0 — alpha)*

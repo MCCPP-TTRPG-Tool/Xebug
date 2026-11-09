@@ -37,7 +37,8 @@ packages/
 │   │   ├── xebug_script_analyzer.gd  regex GDScript tokenizer
 │   │   ├── xebug_logger.gd           structured log viewer
 │   │   ├── xebug_input_monitor.gd    input event capture
-│   │   └── xebug_network_monitor.gd  multiplayer peer tracker
+│   │   ├── xebug_network_monitor.gd  multiplayer peer tracker
+│   │   └── xebug_remote_channel.gd   runtime side of the editor bridge
 │   ├── debug/
 │   │   ├── xebug_debug_value.gd      shared typed value model
 │   │   ├── xebug_watch.gd             watch definition
@@ -48,7 +49,9 @@ packages/
 │   ├── ui/
 │   │   ├── xebug_workspace_view.gd    session/breakpoint/watch/command tabs
 │   │   ├── xebug_command_palette.gd   fuzzy command palette
-│   │   └── xebug_debug_overlay.gd     runtime overlay host (layer 310)
+│   │   ├── xebug_debug_overlay.gd     runtime overlay host (layer 310)
+│   ├── editor/
+│   │   └── xebug_editor_bridge.gd    EditorDebuggerPlugin session tab + remote control
 │   ├── modules/
 │   │   ├── README.md
 │   │   ├── xebug_debugger.gd         eval, watches, logpoints, breakpoints
@@ -259,7 +262,7 @@ The plugin never owns runtime state; the console and companion tools do.
 - `tests/test_runner.tscn` / `test_runner.gd` discover and run every
   `test_*` method in `*_test.gd` under `tests/`.
 - Each test returns `{ok: bool, message: String}`.
-- Current coverage: 16 suites, 145 tests. Run headless with:
+- Current coverage: 17 suites, 149 tests. Run headless with:
   ```
   godot --path <project> --headless res://addons/xebug_command_console/tests/test_runner.tscn
   ```

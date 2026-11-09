@@ -60,6 +60,9 @@ var _debug_workspace_dock: EditorDock = null
 var _debug_workspace_view: XebugWorkspaceView = null
 var _debug_context: XebugDebugContext = null
 
+## Editor debugger bridge (EditorDebuggerPlugin instance).
+var _editor_bridge: Object = null
+
 # ------------------------------------------------------------------ lifecycle
 
 ## Called when the addon is enabled in the editor.
@@ -83,6 +86,7 @@ func _enter_tree() -> void:
 	add_tool_submenu_item("Xebug", _xebug_tool_submenu)
 
 	_create_signal_viz_dock()
+	_create_editor_bridge()
 
 
 ## Called when the addon is disabled in the editor.
@@ -108,6 +112,7 @@ func _exit_tree() -> void:
 		_debug_workspace_dock = null
 		_debug_workspace_view = null
 		_debug_context = null
+	_remove_editor_bridge()
 
 # ------------------------------------------------------------------ submenu handler
 
@@ -584,6 +589,24 @@ func _open_signal_viz_dock() -> void:
 
 
 # ── Debug Workspace Dock ──────────────────────────────────────────
+
+
+func _create_editor_bridge() -> void:
+	var path: String = get_script().resource_path.get_base_dir().path_join("editor/xebug_editor_bridge.gd")
+	if not ResourceLoader.exists(path):
+		return
+	var script: GDScript = load(path) as GDScript
+	if script == null:
+		return
+	_editor_bridge = script.new()
+	if _editor_bridge is EditorDebuggerPlugin:
+		add_debugger_plugin(_editor_bridge as EditorDebuggerPlugin)
+
+
+func _remove_editor_bridge() -> void:
+	if _editor_bridge is EditorDebuggerPlugin:
+		remove_debugger_plugin(_editor_bridge as EditorDebuggerPlugin)
+	_editor_bridge = null
 
 
 func _open_debug_workspace_dock() -> void:

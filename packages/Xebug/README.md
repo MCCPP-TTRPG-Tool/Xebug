@@ -155,7 +155,7 @@ Detailed guide: [`COMMAND_AUTHORING.md`](COMMAND_AUTHORING.md)
 
 ## Tests
 
-145 tests across 16 suites, run via `test_runner.tscn`:
+149 tests across 17 suites, run via `test_runner.tscn`:
 
 | Suite | Coverage |
 |-------|----------|
@@ -175,6 +175,7 @@ Detailed guide: [`COMMAND_AUTHORING.md`](COMMAND_AUTHORING.md)
 | `signal_viz_test.gd` | View transform, zoom anchoring, path/anchor consistency, string hygiene |
 | `debug_tooling_test.gd` | Eval, watches, property watchpoints, breakpoint store, inspect.set/undo |
 | `debug_ui_test.gd` | Context resolution, palette index/filter, workspace instantiation, overlay toggle |
+| `remote_channel_test.gd` | Editor-bridge exec/session/eval/ping request handling |
 
 **Run headless:**
 

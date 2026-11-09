@@ -1,6 +1,6 @@
 # P-003 — Dual-Variant Architecture (Standalone + DreamEngine)
 
-**Status:** In progress — WS1 (core extraction/assembly), M2 (DreamEngine adapter), and M3 (debug workspace UI) implemented 2026-11-09
+**Status:** In progress — WS1, M2 (DreamEngine adapter), M3 (debug workspace UI), and M4 (editor bridge) implemented 2026-11-09
 **Date:** 2026-11-09
 **Owner:** TBD
 **Related:** `P-002-debug-tooling-roadmap.md`, `docs/ARCHITECTURE.md`,
