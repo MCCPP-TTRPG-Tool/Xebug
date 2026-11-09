@@ -22,6 +22,7 @@ var _save: XebugDreamSaveAdapter = null
 var _ecs: XebugDreamEcsAdapter = null
 var _telemetry: XebugDreamTelemetryAdapter = null
 var _systems: XebugDreamSystemAdapter = null
+var _debug_bridge: Object = null
 
 
 ## Returns true when a DreamEngine singleton can be resolved.
@@ -44,6 +45,7 @@ func register(p_console: Node) -> void:
 	_ecs = XebugDreamEcsAdapter.new(_engine)
 	_telemetry = XebugDreamTelemetryAdapter.new(_engine)
 	_systems = XebugDreamSystemAdapter.new(_engine, _flags, _events, _save, _ecs, _telemetry)
+	_setup_debug_bridge()
 	_register_commands()
 
 
@@ -51,6 +53,55 @@ func register(p_console: Node) -> void:
 func register_world(p_name: String, p_world: Object) -> void:
 	if _ecs != null:
 		_ecs.register_world(p_name, p_world)
+
+
+## Returns true when the engine pause-pump bridge is available.
+func has_debug_bridge() -> bool:
+	return _debug_bridge != null
+
+
+## Queues an execution action for the engine pause pump.
+func request_debug_action(p_action: String) -> bool:
+	if _debug_bridge == null:
+		return false
+	_debug_bridge.call("request_action", p_action)
+	return true
+
+
+## Returns true while the engine debugger is paused in the pump.
+func is_debug_paused() -> bool:
+	if _debug_bridge == null:
+		return false
+	return bool(_debug_bridge.call("is_paused"))
+
+
+## Clears the pause pump and releases the bridge.
+func shutdown() -> void:
+	if _debug_bridge != null:
+		_debug_bridge.call("clear_pump")
+		_debug_bridge = null
+
+
+func _setup_debug_bridge() -> void:
+	if not ClassDB.class_exists("DreamDebugBridge"):
+		return
+	var bridge: Variant = ClassDB.instantiate("DreamDebugBridge")
+	if bridge is Object:
+		_debug_bridge = bridge as Object
+		_debug_bridge.call("set_pump", Callable(self, "_on_debug_pump"))
+
+
+func _on_debug_pump() -> int:
+	DisplayServer.process_events()
+	RenderingServer.force_draw(true)
+	var console: XebugConsole = XebugConsole.peek_instance()
+	if console != null:
+		var module: Node = console.get_module("XebugDebugger")
+		if module != null:
+			module.call("process_debug_actions")
+	if _debug_bridge == null:
+		return 0
+	return int(_debug_bridge.call("take_action"))
 
 
 ## Returns the engine object when available.

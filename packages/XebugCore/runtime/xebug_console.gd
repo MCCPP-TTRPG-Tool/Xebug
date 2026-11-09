@@ -210,6 +210,7 @@ static func peek_instance() -> Node:
 ## Registers this singleton and default commands.
 func _ready() -> void:
 	_instance_ref = self
+	process_mode = Node.PROCESS_MODE_ALWAYS
 	_register_builtin_commands()
 	_scan_modules()
 	_scan_providers()
@@ -224,6 +225,10 @@ func _ready() -> void:
 
 func _exit_tree() -> void:
 	_save_history()
+	for provider: Object in _providers:
+		if provider.has_method("shutdown"):
+			provider.call("shutdown")
+	_providers.clear()
 	if _remote_channel != null:
 		_remote_channel.shutdown()
 		_remote_channel = null

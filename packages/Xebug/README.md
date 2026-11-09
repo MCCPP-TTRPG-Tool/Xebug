@@ -155,7 +155,7 @@ Detailed guide: [`COMMAND_AUTHORING.md`](COMMAND_AUTHORING.md)
 
 ## Tests
 
-151 tests across 17 suites, run via `test_runner.tscn`:
+153 tests across 18 suites, run via `test_runner.tscn`:
 
 | Suite | Coverage |
 |-------|----------|
@@ -176,6 +176,7 @@ Detailed guide: [`COMMAND_AUTHORING.md`](COMMAND_AUTHORING.md)
 | `debug_tooling_test.gd` | Eval, watches, property watchpoints, breakpoint store, inspect.set/undo |
 | `debug_ui_test.gd` | Context resolution, palette index/filter, workspace instantiation, overlay toggle |
 | `remote_channel_test.gd` | Editor-bridge exec/session/eval/ping request handling |
+| `debug_bridge_test.gd` | Optional DreamEngine pause-pump action map (skips on stock Godot) |
 
 **Run headless:**
 

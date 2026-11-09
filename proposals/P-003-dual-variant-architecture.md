@@ -1,6 +1,6 @@
 # P-003 — Dual-Variant Architecture (Standalone + DreamEngine)
 
-**Status:** In progress — WS1, M2 (DreamEngine adapter), M3 (debug workspace UI), M4 (editor bridge), and M5a (stock execution control) implemented 2026-11-09; M5b (DreamEngine pause-pump backend) next
+**Status:** In progress — WS1, M2–M4, M5a, and M5b (DreamEngine pause pump) implemented 2026-11-09; M6/M7 next
 **Date:** 2026-11-09
 **Owner:** TBD
 **Related:** `P-002-debug-tooling-roadmap.md`, `docs/ARCHITECTURE.md`,

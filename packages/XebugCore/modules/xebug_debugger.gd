@@ -16,6 +16,7 @@ var _breakpoint_store: XebugBreakpointStore = XebugBreakpointStore.new()
 var _poll_accum: float = 0.0
 var _poll_forced: bool = false
 var _ui_overlay: XebugDebugOverlay = null
+var _pump_refresh_accum: int = 0
 
 
 func _init() -> void:
@@ -553,7 +554,17 @@ func _cmd_break_status(_args: PackedStringArray) -> Dictionary:
 
 
 func _cmd_debug_status(_args: PackedStringArray) -> Dictionary:
-	var data: Dictionary = {"active": _engine_active(), "lines_left": 0, "depth": 0, "skipping": false}
+	var bridge: Object = _dream_provider()
+	var has_bridge: bool = bridge != null and bridge.has_method("has_debug_bridge") and bool(bridge.call("has_debug_bridge"))
+	var paused: bool = has_bridge and bool(bridge.call("is_debug_paused"))
+	var data: Dictionary = {
+		"active": _engine_active(),
+		"paused": paused,
+		"bridge": has_bridge,
+		"lines_left": 0,
+		"depth": 0,
+		"skipping": false,
+	}
 	if _engine_active():
 		data["lines_left"] = EngineDebugger.get_lines_left()
 		data["depth"] = EngineDebugger.get_depth()
@@ -561,8 +572,10 @@ func _cmd_debug_status(_args: PackedStringArray) -> Dictionary:
 	return {
 		"ok": true,
 		"command": "debug.status",
-		"message": "Engine debugger: %s | lines_left=%d depth=%d" % [
+		"message": "Engine debugger: %s | paused=%s pump=%s | lines_left=%d depth=%d" % [
 			"active" if data["active"] else "inactive",
+			"yes" if paused else "no",
+			"yes" if has_bridge else "no",
 			int(data["lines_left"]), int(data["depth"]),
 		],
 		"data": data,
@@ -572,6 +585,9 @@ func _cmd_debug_status(_args: PackedStringArray) -> Dictionary:
 func _cmd_debug_pause(_args: PackedStringArray) -> Dictionary:
 	if not _engine_active():
 		return _err("debug.pause", "No active engine debugger. Launch from the editor with remote debug.")
+	var bridge: Object = _dream_provider()
+	if bridge != null and bridge.has_method("is_debug_paused") and bool(bridge.call("is_debug_paused")):
+		return {"ok": true, "command": "debug.pause", "message": "Already paused in the debug loop."}
 	EngineDebugger.debug(true, false)
 	return {"ok": true, "command": "debug.pause", "message": "Resumed from the debug loop."}
 
@@ -581,31 +597,62 @@ func _cmd_debug_resume(_args: PackedStringArray) -> Dictionary:
 		return _err("debug.resume", "No active engine debugger.")
 	EngineDebugger.set_lines_left(-1)
 	EngineDebugger.set_depth(-1)
-	return {"ok": true, "command": "debug.resume", "message": "Stepping state cleared."}
+	var queued: bool = _request_dream_action("continue")
+	return {
+		"ok": true,
+		"command": "debug.resume",
+		"message": "Continue queued for the pause pump." if queued else "Stepping state cleared. Use the editor's Continue to leave a paused frame.",
+	}
 
 
 func _cmd_debug_step_in(_args: PackedStringArray) -> Dictionary:
-	return _arm_step("debug.step_in", -1)
+	return _arm_step("debug.step_in", -1, "step_in")
 
 
 func _cmd_debug_step_over(_args: PackedStringArray) -> Dictionary:
-	return _arm_step("debug.step_over", 0)
+	return _arm_step("debug.step_over", 0, "step_over")
 
 
 func _cmd_debug_step_out(_args: PackedStringArray) -> Dictionary:
-	return _arm_step("debug.step_out", 1)
+	return _arm_step("debug.step_out", 1, "step_out")
 
 
-func _arm_step(p_command: String, p_depth: int) -> Dictionary:
+func _arm_step(p_command: String, p_depth: int, p_action: String) -> Dictionary:
 	if not _engine_active():
 		return _err(p_command, "No active engine debugger. The editor must attach before stepping.")
 	EngineDebugger.set_depth(p_depth)
 	EngineDebugger.set_lines_left(1)
+	var queued: bool = _request_dream_action(p_action)
 	return {
 		"ok": true,
 		"command": p_command,
-		"message": "Stepping armed (depth=%d). The editor's Continue resumes a paused frame." % p_depth,
+		"message": "Stepping armed (depth=%d); %s." % [
+			p_depth, "queued for the pause pump" if queued else "editor Continue resumes the frame"],
 	}
+
+
+## Called by the engine pause pump to refresh the overlay periodically.
+func process_debug_actions() -> void:
+	_pump_refresh_accum += 1
+	if _pump_refresh_accum < 10:
+		return
+	_pump_refresh_accum = 0
+	if _ui_overlay != null and is_instance_valid(_ui_overlay) and _ui_overlay.is_open():
+		_ui_overlay.get_workspace().refresh()
+
+
+func _request_dream_action(p_action: String) -> bool:
+	var provider: Object = _dream_provider()
+	if provider == null or not provider.has_method("request_debug_action"):
+		return false
+	return bool(provider.call("request_debug_action", p_action))
+
+
+func _dream_provider() -> Object:
+	var console: XebugConsole = XebugConsole.peek_instance()
+	if console == null:
+		return null
+	return console.get_provider("dream")
 
 
 # ── Debug workspace UI ───────────────────────────────────────────────

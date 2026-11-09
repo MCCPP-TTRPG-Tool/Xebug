@@ -33,6 +33,8 @@ func _ready() -> void:
 	_check("telemetry", bool(console.call("execute_command", "dream.telemetry.status").get("ok", false)))
 	_check("doctor", bool(console.call("execute_command", "dream.doctor").get("ok", false)))
 	_check("capability-list", _has_provider_capability(console))
+	_check("debug-bridge-class", ClassDB.class_exists("DreamDebugBridge"))
+	_check("debug-pump", String(console.call("execute_command", "debug.status").get("message", "")).contains("pump=yes"))
 
 	get_tree().quit(0)
 
