@@ -78,6 +78,24 @@ func _register_commands() -> void:
 		"Arms step-out for the next line (editor resumes a paused frame).", "debug.step_out")
 	register_command("debug.run_to", Callable(self, "_cmd_debug_run_to"),
 		"Runs until the given source line, then pauses.", "debug.run_to <source> <line>")
+	register_command("debug.stack", Callable(self, "_cmd_debug_stack"),
+		"Lists the paused call stack.", "debug.stack")
+	register_command("debug.locals", Callable(self, "_cmd_debug_locals"),
+		"Lists locals for a paused frame.", "debug.locals [frame]")
+	register_command("debug.members", Callable(self, "_cmd_debug_members"),
+		"Lists member variables for a paused frame.", "debug.members [frame]")
+	register_command("debug.globals", Callable(self, "_cmd_debug_globals"),
+		"Lists globals for a paused frame.", "debug.globals [frame]")
+	register_command("debug.eval_frame", Callable(self, "_cmd_debug_eval_frame"),
+		"Evaluates an expression in a paused frame.", "debug.eval_frame <expression> [frame]")
+	register_command("debug.watch.add", Callable(self, "_cmd_debug_watch_add"),
+		"Adds a native line watchpoint.", "debug.watch.add <expression> [--break]")
+	register_command("debug.watch.list", Callable(self, "_cmd_debug_watch_list"),
+		"Lists native watchpoints.", "debug.watch.list")
+	register_command("debug.watch.remove", Callable(self, "_cmd_debug_watch_remove"),
+		"Removes a native watchpoint by id.", "debug.watch.remove <id>")
+	register_command("debug.watch.clear", Callable(self, "_cmd_debug_watch_clear"),
+		"Removes all native watchpoints.", "debug.watch.clear")
 	register_command("dbg.ui", Callable(self, "_cmd_ui"),
 		"Opens, closes, or toggles the debug workspace overlay.", "dbg.ui [open|close|toggle]")
 	register_command("dbg.palette", Callable(self, "_cmd_palette"),
@@ -637,6 +655,137 @@ func _cmd_debug_run_to(args: PackedStringArray) -> Dictionary:
 		"message": "Run-to %s:%d armed; %s." % [
 			source, line, "continue queued" if queued else "resume from the editor"],
 	}
+
+
+func _cmd_debug_stack(_args: PackedStringArray) -> Dictionary:
+	if not _native_debug_supported():
+		return _err("debug.stack", "Paused-frame inspection requires an engine-aware build.")
+	if not _engine_active():
+		return _err("debug.stack", "No active engine debugger.")
+	var frames: Array = EngineDebugger.get_stack_frames()
+	var paused_index: int = -1
+	if EngineDebugger.has_method("get_paused_frame_index"):
+		paused_index = int(EngineDebugger.get_paused_frame_index())
+	var lines: PackedStringArray = PackedStringArray()
+	for frame: Dictionary in frames:
+		var frame_index: int = int(frame.get("index", 0))
+		lines.append("  #%d%s %s:%d in %s" % [
+			frame_index,
+			" [paused]" if frame_index == paused_index else "",
+			String(frame.get("source", "?")),
+			int(frame.get("line", 0)),
+			String(frame.get("function", "?")),
+		])
+	return {"ok": true, "command": "debug.stack", "message": "\n".join(lines), "frames": frames}
+
+
+func _cmd_debug_locals(args: PackedStringArray) -> Dictionary:
+	return _frame_vars("debug.locals", args, 0)
+
+
+func _cmd_debug_members(args: PackedStringArray) -> Dictionary:
+	return _frame_vars("debug.members", args, 1)
+
+
+func _cmd_debug_globals(args: PackedStringArray) -> Dictionary:
+	return _frame_vars("debug.globals", args, 2)
+
+
+func _frame_vars(p_command: String, p_args: PackedStringArray, p_kind: int) -> Dictionary:
+	if not _native_debug_supported():
+		return _err(p_command, "Paused-frame inspection requires an engine-aware build.")
+	if not _engine_active():
+		return _err(p_command, "No active engine debugger.")
+	var frame: int = int(p_args[0]) if not p_args.is_empty() else _default_paused_frame()
+	var entries: Array
+	match p_kind:
+		1:
+			entries = EngineDebugger.get_frame_members(frame)
+		2:
+			entries = EngineDebugger.get_frame_globals(frame)
+		_:
+			entries = EngineDebugger.get_frame_locals(frame)
+	var lines: PackedStringArray = PackedStringArray()
+	for entry: Dictionary in entries:
+		lines.append("  %s = %s" % [String(entry.get("name", "?")), str(entry.get("value", null))])
+	return {"ok": true, "command": p_command, "message": "\n".join(lines), "vars": entries}
+
+
+func _cmd_debug_eval_frame(args: PackedStringArray) -> Dictionary:
+	if args.is_empty():
+		return _err("debug.eval_frame", "Usage: debug.eval_frame <expression> [frame]")
+	if not _native_debug_supported():
+		return _err("debug.eval_frame", "Paused-frame evaluation requires an engine-aware build.")
+	if not _engine_active():
+		return _err("debug.eval_frame", "No active engine debugger.")
+	var frame: int = int(args[1]) if args.size() > 1 else _default_paused_frame()
+	var text: String = EngineDebugger.evaluate_in_frame(frame, args[0])
+	return {"ok": true, "command": "debug.eval_frame", "message": text}
+
+
+func _default_paused_frame() -> int:
+	if EngineDebugger.has_method("get_paused_frame_index"):
+		return int(EngineDebugger.get_paused_frame_index())
+	return 0
+
+
+func _cmd_debug_watch_add(args: PackedStringArray) -> Dictionary:
+	if args.is_empty():
+		return _err("debug.watch.add", "Usage: debug.watch.add <expression> [--break]")
+	if not _native_debug_supported():
+		return _err("debug.watch.add", "Native watchpoints require an engine-aware build.")
+	var expression: String = args[0]
+	var log_only: bool = true
+	for arg: String in args:
+		if arg == "--break":
+			log_only = false
+	var watch_id: int = int(EngineDebugger.add_watch(expression, log_only))
+	return {
+		"ok": true,
+		"command": "debug.watch.add",
+		"message": "Native watch #%d: %s (%s)." % [
+			watch_id, expression, "log" if log_only else "break"],
+		"id": watch_id,
+	}
+
+
+func _cmd_debug_watch_list(_args: PackedStringArray) -> Dictionary:
+	if not _native_debug_supported():
+		return _err("debug.watch.list", "Native watchpoints require an engine-aware build.")
+	var watches: Array = EngineDebugger.list_watches()
+	var lines: PackedStringArray = PackedStringArray()
+	for watch: Dictionary in watches:
+		lines.append("  #%d %s = %s (%s)" % [
+			int(watch.get("id", 0)), String(watch.get("expression", "?")),
+			String(watch.get("last_value", "<not evaluated>")),
+			"log" if bool(watch.get("log_only", true)) else "break",
+		])
+	return {"ok": true, "command": "debug.watch.list", "message": "\n".join(lines), "watches": watches}
+
+
+func _cmd_debug_watch_remove(args: PackedStringArray) -> Dictionary:
+	if args.is_empty():
+		return _err("debug.watch.remove", "Usage: debug.watch.remove <id>")
+	if not _native_debug_supported():
+		return _err("debug.watch.remove", "Native watchpoints require an engine-aware build.")
+	var removed: bool = bool(EngineDebugger.remove_watch(int(args[0])))
+	var message: String = ""
+	if removed:
+		message = "Removed native watch #%s." % args[0]
+	else:
+		message = "Watch not found: %s" % args[0]
+	return {"ok": removed, "command": "debug.watch.remove", "message": message}
+
+
+func _cmd_debug_watch_clear(_args: PackedStringArray) -> Dictionary:
+	if not _native_debug_supported():
+		return _err("debug.watch.clear", "Native watchpoints require an engine-aware build.")
+	EngineDebugger.clear_watches()
+	return {"ok": true, "command": "debug.watch.clear", "message": "Cleared native watchpoints."}
+
+
+func _native_debug_supported() -> bool:
+	return EngineDebugger.has_method("get_stack_frames")
 
 
 func _arm_step(p_command: String, p_depth: int, p_action: String) -> Dictionary:

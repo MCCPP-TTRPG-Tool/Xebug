@@ -32,8 +32,10 @@ Both are standalone and zero-dependency.  XebugLSP integrates with Xebug automat
 - **Editor bridge** — remote console requests/responses and events over Godot's debug protocol (`xebug:` capture), plus editor-side Continue/Step Over/Step In/Step Out/Pause controls and built-in breakpoint mirroring
 - **DreamEngine pause pump** — `modules/dream_debug` keeps the in-game overlay interactive while paused, enabling overlay-driven Continue/Step when the debugger is attached
 - **Native breakpoint enrichment** — conditional breakpoints, hit counts, logpoints, and run-to-line evaluated inside the GDScript VM
+- **Paused-frame inspection** — call stack, locals, members, globals, and in-frame evaluation (`debug.stack/locals/members/globals/eval_frame`)
+- **Native line watchpoints** — watch expressions evaluated each line with change events and optional break (`debug.watch.*`)
 - **8 companion tools** — inspector, profiler, script analyzer, logger, input monitor, network monitor, signal visualizer, debug tooling
-- **154 tests** across 18 test suites
+- **156 tests** across 18 test suites
 - **Zero dependencies** — pure GDScript, no C#, no GDExtension
 
 ### XebugLSP Addon *(new in v1.1.0 — alpha)*

@@ -262,7 +262,7 @@ The plugin never owns runtime state; the console and companion tools do.
 - `tests/test_runner.tscn` / `test_runner.gd` discover and run every
   `test_*` method in `*_test.gd` under `tests/`.
 - Each test returns `{ok: bool, message: String}`.
-- Current coverage: 18 suites, 154 tests. Run headless with:
+- Current coverage: 18 suites, 156 tests. Run headless with:
   ```
   godot --path <project> --headless res://addons/xebug_command_console/tests/test_runner.tscn
   ```

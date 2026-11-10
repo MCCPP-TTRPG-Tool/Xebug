@@ -40,6 +40,9 @@ func test_debug_commands_registered() -> Dictionary:
 		"break.disable", "break.status",
 		"debug.status", "debug.pause", "debug.resume",
 		"debug.step_in", "debug.step_over", "debug.step_out", "debug.run_to",
+		"debug.stack", "debug.locals", "debug.members", "debug.globals",
+		"debug.eval_frame", "debug.watch.add", "debug.watch.list",
+		"debug.watch.remove", "debug.watch.clear",
 	]:
 		if not console.has_command(command):
 			return {"ok": false, "message": "missing command: %s" % command}
@@ -186,3 +189,30 @@ func test_debug_run_to_requires_active_debugger() -> Dictionary:
 	if bool(result.get("ok", true)):
 		return {"ok": false, "message": "debug.run_to should fail without an active debugger"}
 	return {"ok": true, "message": "run-to-line gates on an active debugger"}
+
+
+func test_debug_stack_requires_native_debugger() -> Dictionary:
+	var result: Dictionary = _console().execute_command("debug.stack")
+	if bool(result.get("ok", true)):
+		return {"ok": false, "message": "debug.stack should fail without an active native debugger"}
+	return {"ok": true, "message": "stack inspection gates on native debugger"}
+
+
+func test_native_watch_registry() -> Dictionary:
+	if not EngineDebugger.has_method("add_watch"):
+		return {"ok": true, "message": "native watchpoints not built (skipped)"}
+	var console: XebugConsole = _console()
+	var add: Dictionary = console.execute_command("debug.watch.add \"value\" --break")
+	if not bool(add.get("ok", false)):
+		return {"ok": false, "message": "debug.watch.add failed: %s" % add.get("message", "")}
+	var watch_id: int = int(add.get("id", 0))
+	var list: Dictionary = console.execute_command("debug.watch.list")
+	var watches: Array = list.get("watches", [])
+	if watches.is_empty():
+		return {"ok": false, "message": "watch registry is empty after add"}
+	var remove: Dictionary = console.execute_command("debug.watch.remove %d" % watch_id)
+	if not bool(remove.get("ok", false)):
+		console.execute_command("debug.watch.clear")
+		return {"ok": false, "message": "debug.watch.remove failed"}
+	console.execute_command("debug.watch.clear")
+	return {"ok": true, "message": "native watch registry works"}
