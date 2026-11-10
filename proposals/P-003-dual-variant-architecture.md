@@ -1,6 +1,6 @@
 # P-003 — Dual-Variant Architecture (Standalone + DreamEngine)
 
-**Status:** In progress — WS1, M2–M7 (M7a/M7b) implemented 2026-11-09; M7c (engine observer watch sources/native probe) remains
+**Status:** In progress — WS1 and M2–M7 implemented 2026-11-09; M8 (hardening/release) next
 **Date:** 2026-11-09
 **Owner:** TBD
 **Related:** `P-002-debug-tooling-roadmap.md`, `docs/ARCHITECTURE.md`,

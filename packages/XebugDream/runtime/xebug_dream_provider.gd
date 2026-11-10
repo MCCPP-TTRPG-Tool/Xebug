@@ -22,6 +22,7 @@ var _save: XebugDreamSaveAdapter = null
 var _ecs: XebugDreamEcsAdapter = null
 var _telemetry: XebugDreamTelemetryAdapter = null
 var _systems: XebugDreamSystemAdapter = null
+var _probe: XebugDreamProbeAdapter = null
 var _debug_bridge: Object = null
 
 
@@ -45,6 +46,7 @@ func register(p_console: Node) -> void:
 	_ecs = XebugDreamEcsAdapter.new(_engine)
 	_telemetry = XebugDreamTelemetryAdapter.new(_engine)
 	_systems = XebugDreamSystemAdapter.new(_engine, _flags, _events, _save, _ecs, _telemetry)
+	_probe = XebugDreamProbeAdapter.new()
 	_setup_debug_bridge()
 	_register_commands()
 
@@ -77,6 +79,10 @@ func is_debug_paused() -> bool:
 
 ## Clears the pause pump and releases the bridge.
 func shutdown() -> void:
+	if _events != null:
+		_events.set_tap(false)
+	if _ecs != null:
+		_ecs.clear_watches()
 	if _debug_bridge != null:
 		_debug_bridge.call("clear_pump")
 		_debug_bridge = null
@@ -144,6 +150,8 @@ func _register_commands() -> void:
 
 	_register("dream.events.names", "_cmd_events_names", "Lists event-bus names with subscribers.", "dream.events.names")
 	_register("dream.events.subscribers", "_cmd_events_subscribers", "Lists subscribers for an event.", "dream.events.subscribers <name>")
+	_register("dream.events.tap", "_cmd_events_tap", "Starts/stops capturing published events.", "dream.events.tap <start|stop>")
+	_register("dream.events.recent", "_cmd_events_recent", "Lists recent captured events.", "dream.events.recent [limit]")
 
 	_register("dream.save.status", "_cmd_save_status", "Shows save-system status.", "dream.save.status")
 	_register("dream.save.slots", "_cmd_save_slots", "Lists save slots.", "dream.save.slots")
@@ -161,10 +169,20 @@ func _register_commands() -> void:
 	_register("dream.ecs.component.get", "_cmd_ecs_component_get", "Reads an entity component.", "dream.ecs.component.get <world> <entity> <component>")
 	_register("dream.ecs.systems", "_cmd_ecs_systems", "Lists world systems.", "dream.ecs.systems <world>")
 	_register("dream.ecs.snapshot", "_cmd_ecs_snapshot", "Serializes a world.", "dream.ecs.snapshot <world>")
+	_register("dream.ecs.watch", "_cmd_ecs_watch", "Watches a world component/field for changes.", "dream.ecs.watch <world> <component> [field]")
+	_register("dream.ecs.unwatch", "_cmd_ecs_unwatch", "Removes an ECS watch by id or *.", "dream.ecs.unwatch <id|*>")
+	_register("dream.ecs.watching", "_cmd_ecs_watching", "Lists active ECS watches.", "dream.ecs.watching")
+	_register("dream.ecs.changes", "_cmd_ecs_changes", "Lists recent ECS watch hits.", "dream.ecs.changes [limit]")
 
 	_register("dream.telemetry.status", "_cmd_telemetry_status", "Shows telemetry status.", "dream.telemetry.status")
 	_register("dream.telemetry.snapshot", "_cmd_telemetry_snapshot", "Returns buffered telemetry samples.", "dream.telemetry.snapshot")
+	_register("dream.telemetry.samples", "_cmd_telemetry_samples", "Returns recent telemetry samples without draining.", "dream.telemetry.samples [limit]")
 	_register("dream.telemetry.report", "_cmd_telemetry_report", "Formats a telemetry summary.", "dream.telemetry.report")
+
+	_register("dream.probe.status", "_cmd_probe_status", "Shows native probe availability.", "dream.probe.status")
+	_register("dream.probe.memory", "_cmd_probe_memory", "Shows native memory/object counters.", "dream.probe.memory")
+	_register("dream.probe.objects", "_cmd_probe_objects", "Lists live objects by class.", "dream.probe.objects [--class Node] [--offset n] [--limit n]")
+	_register("dream.probe.object", "_cmd_probe_object", "Shows one live object by id.", "dream.probe.object <id>")
 
 
 func _register(p_name: String, p_method: String, p_help: String, p_usage: String) -> void:
@@ -301,6 +319,28 @@ func _cmd_events_subscribers(args: PackedStringArray) -> Dictionary:
 		return _err("dream.events.subscribers", "Usage: dream.events.subscribers <name>")
 	var entries: Array[Dictionary] = _events.subscribers(args[0])
 	return _ok("dream.events.subscribers", "%s: %d subscriber(s)" % [args[0], entries.size()], {"subscribers": entries})
+
+
+func _cmd_events_tap(args: PackedStringArray) -> Dictionary:
+	if args.is_empty():
+		return _err("dream.events.tap", "Usage: dream.events.tap <start|stop>")
+	var active: bool = args[0].to_lower() in ["start", "on", "true"]
+	if not _events.set_tap(active):
+		return _err("dream.events.tap", "Event bus unavailable.")
+	return _ok("dream.events.tap", "Event tap %s." % ("started" if active else "stopped"))
+
+
+func _cmd_events_recent(args: PackedStringArray) -> Dictionary:
+	var limit: int = int(args[0]) if not args.is_empty() else 50
+	var entries: Array[Dictionary] = _events.recent(limit)
+	var lines: PackedStringArray = PackedStringArray()
+	for entry: Dictionary in entries:
+		lines.append("  %s delivered=%d frame=%d" % [
+			String(entry.get("name", "?")),
+			int(entry.get("delivered", 0)),
+			int(entry.get("frame", 0)),
+		])
+	return _ok("dream.events.recent", "Recent events (%d):\n%s" % [entries.size(), "\n".join(lines)], {"events": entries})
 
 
 # ── Save ─────────────────────────────────────────────────────────────
@@ -442,6 +482,51 @@ func _cmd_ecs_snapshot(args: PackedStringArray) -> Dictionary:
 	return _ok("dream.ecs.snapshot", "World snapshot captured", data)
 
 
+func _cmd_ecs_watch(args: PackedStringArray) -> Dictionary:
+	if args.size() < 2:
+		return _err("dream.ecs.watch", "Usage: dream.ecs.watch <world> <component> [field]")
+	var field: String = args[2] if args.size() > 2 else ""
+	var watch_id: int = _ecs.watch(args[0], args[1], field)
+	if watch_id < 0:
+		return _err("dream.ecs.watch", "Unknown world: %s" % args[0])
+	var suffix: String = "" if field.is_empty() else "." + field
+	return _ok("dream.ecs.watch", "Watching %s.%s%s (id #%d)." % [
+		args[0], args[1], suffix, watch_id], {"id": watch_id})
+
+
+func _cmd_ecs_unwatch(args: PackedStringArray) -> Dictionary:
+	if args.is_empty():
+		return _err("dream.ecs.unwatch", "Usage: dream.ecs.unwatch <id|*>")
+	var removed: int = _ecs.unwatch(args[0])
+	return _ok("dream.ecs.unwatch", "Removed %d ECS watch(es)." % removed, {"removed": removed})
+
+
+func _cmd_ecs_watching(_args: PackedStringArray) -> Dictionary:
+	var specs: Array[Dictionary] = _ecs.watching()
+	var lines: PackedStringArray = PackedStringArray()
+	for spec: Dictionary in specs:
+		lines.append("  #%d %s.%s%s hits=%d" % [
+			int(spec.get("id", 0)), String(spec.get("world", "?")),
+			String(spec.get("component", "?")),
+			"" if String(spec.get("field", "")).is_empty() else "." + String(spec.get("field", "")),
+			int(spec.get("hits", 0)),
+		])
+	return _ok("dream.ecs.watching", "ECS watches (%d):\n%s" % [specs.size(), "\n".join(lines)], {"watches": specs})
+
+
+func _cmd_ecs_changes(args: PackedStringArray) -> Dictionary:
+	var limit: int = int(args[0]) if not args.is_empty() else 50
+	var hits: Array[Dictionary] = _ecs.changes(limit)
+	var lines: PackedStringArray = PackedStringArray()
+	for hit: Dictionary in hits:
+		lines.append("  %s %s=%s entity=%s frame=%d" % [
+			str(hit.get("world", "?")), str(hit.get("component", "?")),
+			str(hit.get("kind", "?")), str(hit.get("entity_id", -1)),
+			int(hit.get("frame", 0)),
+		])
+	return _ok("dream.ecs.changes", "ECS changes (%d):\n%s" % [hits.size(), "\n".join(lines)], {"changes": hits})
+
+
 # ── Telemetry ────────────────────────────────────────────────────────
 
 
@@ -461,6 +546,58 @@ func _cmd_telemetry_snapshot(_args: PackedStringArray) -> Dictionary:
 func _cmd_telemetry_report(_args: PackedStringArray) -> Dictionary:
 	var data: Dictionary = _telemetry.report()
 	return _ok("dream.telemetry.report", String(data.get("message", "Telemetry report")), data)
+
+
+func _cmd_telemetry_samples(args: PackedStringArray) -> Dictionary:
+	var limit: int = int(args[0]) if not args.is_empty() else 200
+	var samples: Array[Dictionary] = _telemetry.samples(limit)
+	return _ok("dream.telemetry.samples", "Telemetry samples: %d" % samples.size(), {"samples": samples})
+
+
+# ── Native probe ─────────────────────────────────────────────────────
+
+
+func _cmd_probe_status(_args: PackedStringArray) -> Dictionary:
+	var available: bool = _probe.available()
+	return _ok("dream.probe.status", "Native probe: %s" % ("available" if available else "unavailable"), {"available": available})
+
+
+func _cmd_probe_memory(_args: PackedStringArray) -> Dictionary:
+	var data: Dictionary = _probe.memory()
+	if not bool(data.get("available", false)):
+		return _err("dream.probe.memory", "Native probe unavailable (DreamDebugServer not built).")
+	return _ok("dream.probe.memory", "Objects=%d static_memory=%d peak=%d" % [
+		int(data.get("objects", 0)), int(data.get("static_memory", 0)),
+		int(data.get("static_memory_peak", 0))], data)
+
+
+func _cmd_probe_objects(args: PackedStringArray) -> Dictionary:
+	if not _probe.available():
+		return _err("dream.probe.objects", "Native probe unavailable (DreamDebugServer not built).")
+	var parsed: Dictionary = _parse_flags(args)
+	var flags: Dictionary = parsed.get("flags", {})
+	var class_filter: String = String(flags.get("--class", ""))
+	var offset: int = int(flags.get("--offset", "0"))
+	var limit: int = int(flags.get("--limit", "50"))
+	var entries: Array[Dictionary] = _probe.objects(class_filter, offset, limit)
+	var lines: PackedStringArray = PackedStringArray()
+	for entry: Dictionary in entries:
+		lines.append("  #%d %s %s" % [
+			int(entry.get("id", 0)), String(entry.get("class", "?")),
+			String(entry.get("path", ""))])
+	return _ok("dream.probe.objects", "Objects (%d):\n%s" % [entries.size(), "\n".join(lines)], {"objects": entries})
+
+
+func _cmd_probe_object(args: PackedStringArray) -> Dictionary:
+	if args.is_empty():
+		return _err("dream.probe.object", "Usage: dream.probe.object <id>")
+	if not _probe.available():
+		return _err("dream.probe.object", "Native probe unavailable (DreamDebugServer not built).")
+	var data: Dictionary = _probe.object_info(int(args[0]))
+	if data.is_empty():
+		return _err("dream.probe.object", "Object not found: %s" % args[0])
+	return _ok("dream.probe.object", "%s (%s)" % [
+		String(data.get("class", "?")), String(data.get("path", ""))], data)
 
 
 # ── Helpers ──────────────────────────────────────────────────────────

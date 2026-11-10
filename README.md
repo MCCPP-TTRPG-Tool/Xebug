@@ -65,6 +65,8 @@ The editor plugin auto-registers the `DEBUG_CONSOLE` input action on first enabl
 
 - **Capability-probed `dream.*` namespace** — registers only when the DreamEngine singleton is present
 - **Read-only engine observability** — flags, event bus, save slots/timeline/replay, ECS worlds/entities/components, telemetry
+- **Watch sources** — ECS component/field observer, event-bus tap, non-draining telemetry samples
+- **Native probe** — ObjectDB counts, live object listing, and memory counters via `DreamDebugServer` (`dream.probe.*`)
 - **Stock-Godot safe** — duck-typed adapters parse and import without DreamEngine
 
 1. Build the adapter: `tools/assemble_addons.sh dream-adapter` (or `dream-bundle` for a self-contained install).

@@ -36,6 +36,30 @@ func _ready() -> void:
 	_check("debug-bridge-class", ClassDB.class_exists("DreamDebugBridge"))
 	_check("debug-pump", String(console.call("execute_command", "debug.status").get("message", "")).contains("pump=yes"))
 
+	var provider: Object = console.call("get_provider", "dream")
+	var world_script: GDScript = load("res://addons/dream_engine/ecs/dream_entity_world.gd")
+	var world: Object = world_script.new()
+	provider.call("register_world", "main", world)
+	var entity: Object = world.call("spawn", &"hero")
+	world.call("set_component", entity, &"stats", {"hp": 10})
+	console.call("execute_command", "dream.ecs.watch main stats hp")
+	world.call("set_component", entity, &"stats", {"hp": 9})
+	_check("ecs-watch", String(console.call("execute_command", "dream.ecs.watching").get("message", "")).contains("hits=1"))
+	_check("ecs-changes", String(console.call("execute_command", "dream.ecs.changes").get("message", "")).contains("component_set"))
+
+	console.call("execute_command", "dream.events.tap start")
+	var bus: Object = engine.get("event_bus")
+	bus.call("publish", &"xebug.probe.event", {"n": 1})
+	_check("events-tap", String(console.call("execute_command", "dream.events.recent").get("message", "")).contains("xebug.probe.event"))
+	console.call("execute_command", "dream.events.tap stop")
+
+	var telemetry: Object = DreamTelemetry.instance()
+	if telemetry != null:
+		telemetry.call("record_gauge", "xebug.probe", 1.0)
+	_check("telemetry-samples", String(console.call("execute_command", "dream.telemetry.samples").get("message", "")).contains("Telemetry samples:"))
+	_check("probe-status", String(console.call("execute_command", "dream.probe.status").get("message", "")).contains("available"))
+	_check("probe-objects", String(console.call("execute_command", "dream.probe.objects --class Node --limit 5").get("message", "")).contains("Objects ("))
+
 	get_tree().quit(0)
 
 
