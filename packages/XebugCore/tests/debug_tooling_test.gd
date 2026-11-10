@@ -58,7 +58,9 @@ func test_capabilities_reports_watch_support() -> Dictionary:
 		return {"ok": false, "message": "watch.expression missing from capabilities"}
 	if not caps.has("breakpoint.metadata"):
 		return {"ok": false, "message": "breakpoint.metadata missing from capabilities"}
-	return {"ok": true, "message": "capabilities include watch/breakpoint support"}
+	if not (caps.has("debug_build") or caps.has("release_build")):
+		return {"ok": false, "message": "build mode missing from capabilities"}
+	return {"ok": true, "message": "capabilities include watch/breakpoint/build support"}
 
 
 func test_eval_expression_on_node() -> Dictionary:
@@ -216,3 +218,21 @@ func test_native_watch_registry() -> Dictionary:
 		return {"ok": false, "message": "debug.watch.remove failed"}
 	console.execute_command("debug.watch.clear")
 	return {"ok": true, "message": "native watch registry works"}
+
+
+func test_eval_blocks_unsafe_tokens() -> Dictionary:
+	var result: Dictionary = _console().execute_command("dbg.eval \"OS.get_name()\"")
+	if bool(result.get("ok", true)):
+		return {"ok": false, "message": "unsafe expression should be blocked"}
+	if not String(result.get("message", "")).contains("blocked identifier"):
+		return {"ok": false, "message": "blocked expression did not explain why"}
+	return {"ok": true, "message": "unsafe expression blocked"}
+
+
+func test_eval_allows_safe_expression() -> Dictionary:
+	var result: Dictionary = _console().execute_command("dbg.eval \"1 + 1\"")
+	if not bool(result.get("ok", false)):
+		return {"ok": false, "message": "safe expression failed: %s" % result.get("message", "")}
+	if not String(result.get("message", "")).contains("2"):
+		return {"ok": false, "message": "safe expression returned wrong value"}
+	return {"ok": true, "message": "safe expression evaluates"}

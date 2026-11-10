@@ -1,6 +1,6 @@
 # P-003 — Dual-Variant Architecture (Standalone + DreamEngine)
 
-**Status:** In progress — WS1 and M2–M7 implemented 2026-11-09; M8 (hardening/release) next
+**Status:** In progress — WS1 and M2–M8 (core) implemented 2026-11-09; publish mirror + manual overlay check pending
 **Date:** 2026-11-09
 **Owner:** TBD
 **Related:** `P-002-debug-tooling-roadmap.md`, `docs/ARCHITECTURE.md`,

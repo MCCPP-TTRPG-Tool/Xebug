@@ -144,6 +144,8 @@ anchors (2%–98% width, 4%–44% height) and adapts to any resolution.
 
 Detailed guide: [`COMMAND_AUTHORING.md`](COMMAND_AUTHORING.md)
 
+Debugging guide: [`../../docs/DEBUGGING.md`](../../docs/DEBUGGING.md)
+
 ---
 
 ## Editor plugin
@@ -155,7 +157,7 @@ Detailed guide: [`COMMAND_AUTHORING.md`](COMMAND_AUTHORING.md)
 
 ## Tests
 
-156 tests across 18 suites, run via `test_runner.tscn`:
+158 tests across 18 suites, run via `test_runner.tscn`:
 
 | Suite | Coverage |
 |-------|----------|

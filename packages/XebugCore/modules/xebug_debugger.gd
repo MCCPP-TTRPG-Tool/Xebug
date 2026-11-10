@@ -10,6 +10,12 @@ extends XebugModule
 const STORE_PATH: String = "user://xebug/debug_profile.json"
 const POLL_INTERVAL: float = 0.25
 const STORE_SCHEMA_VERSION: int = 1
+const MAX_NATIVE_WATCHES: int = 64
+const UNSAFE_TOKENS: Array = [
+	"load", "preload", "OS", "FileAccess", "DirAccess", "ResourceLoader",
+	"ClassDB", "Engine", "DisplayServer", "Input", "ProjectSettings",
+	"JavaScriptBridge",
+]
 
 var _watch_store: XebugWatchStore = XebugWatchStore.new()
 var _breakpoint_store: XebugBreakpointStore = XebugBreakpointStore.new()
@@ -255,8 +261,11 @@ func _cmd_capabilities(_args: PackedStringArray) -> Dictionary:
 		"breakpoint.metadata",
 		"dbg.eval",
 	]
+	caps.append("debug_build" if OS.is_debug_build() else "release_build")
 	if _engine_active():
 		caps.append("engine_debugger.active")
+	if _native_debug_supported():
+		caps.append("engine_aware")
 	var console: XebugConsole = XebugConsole.peek_instance()
 	if console != null:
 		for provider: Object in console.get_providers():
@@ -307,6 +316,9 @@ func _cmd_eval(args: PackedStringArray) -> Dictionary:
 		return _err("dbg.eval", "Usage: dbg.eval <expression> [--on <node_path>]")
 	var flags: Dictionary = parsed.get("flags", {})
 	var base: Object = _resolve_base(String(flags.get("--on", "")))
+	var blocked: String = _blocked_expression_token(positional[0])
+	if not blocked.is_empty() and not flags.has("--unsafe"):
+		return _err("dbg.eval", "Expression contains a blocked identifier '%s'. Add --unsafe to allow it." % blocked)
 	var result: XebugDebugValue = _evaluate_expression(positional[0], base)
 	if not result.error.is_empty():
 		return _err("dbg.eval", result.error)
@@ -327,6 +339,9 @@ func _cmd_watch_add(args: PackedStringArray) -> Dictionary:
 	var watch: XebugWatch = XebugWatch.new()
 	watch.kind = "expression"
 	watch.expression = positional[0]
+	var blocked: String = _blocked_expression_token(watch.expression)
+	if not blocked.is_empty() and not flags.has("--unsafe"):
+		return _err("dbg.watch.add", "Expression contains a blocked identifier '%s'. Add --unsafe to allow it." % blocked)
 	watch.label = positional[1] if positional.size() > 1 else positional[0]
 	watch.base_path = String(flags.get("--on", ""))
 	watch.condition = String(flags.get("--when", ""))
@@ -425,6 +440,9 @@ func _cmd_watch_property(args: PackedStringArray) -> Dictionary:
 	watch.property = positional[1]
 	watch.label = "%s.%s" % [positional[0], positional[1]]
 	watch.condition = String(flags.get("--when", ""))
+	var blocked: String = _blocked_expression_token(watch.condition)
+	if not blocked.is_empty() and not flags.has("--unsafe"):
+		return _err("watch.property", "Condition contains a blocked identifier '%s'. Add --unsafe to allow it." % blocked)
 	watch.log_message = String(flags.get("--log", ""))
 	var watch_id: int = _watch_store.add(watch)
 	_save_state()
@@ -445,6 +463,9 @@ func _cmd_log_point(args: PackedStringArray) -> Dictionary:
 	var watch: XebugWatch = XebugWatch.new()
 	watch.kind = "logpoint"
 	watch.expression = positional[0]
+	var blocked: String = _blocked_expression_token(watch.expression)
+	if not blocked.is_empty() and not flags.has("--unsafe"):
+		return _err("log.point", "Expression contains a blocked identifier '%s'. Add --unsafe to allow it." % blocked)
 	watch.label = positional[1] if positional.size() > 1 else positional[0]
 	watch.log_message = positional[1] if positional.size() > 1 else ""
 	watch.base_path = String(flags.get("--on", ""))
@@ -736,10 +757,18 @@ func _cmd_debug_watch_add(args: PackedStringArray) -> Dictionary:
 		return _err("debug.watch.add", "Native watchpoints require an engine-aware build.")
 	var expression: String = args[0]
 	var log_only: bool = true
+	var unsafe: bool = false
 	for arg: String in args:
 		if arg == "--break":
 			log_only = false
+		elif arg == "--unsafe":
+			unsafe = true
+	var blocked: String = _blocked_expression_token(expression)
+	if not blocked.is_empty() and not unsafe:
+		return _err("debug.watch.add", "Expression contains a blocked identifier '%s'. Add --unsafe to allow it." % blocked)
 	var watch_id: int = int(EngineDebugger.add_watch(expression, log_only))
+	if watch_id < 0:
+		return _err("debug.watch.add", "Native watch limit reached (%d)." % MAX_NATIVE_WATCHES)
 	return {
 		"ok": true,
 		"command": "debug.watch.add",
@@ -786,6 +815,19 @@ func _cmd_debug_watch_clear(_args: PackedStringArray) -> Dictionary:
 
 func _native_debug_supported() -> bool:
 	return EngineDebugger.has_method("get_stack_frames")
+
+
+## Returns the first blocked identifier in an expression, or "".
+func _blocked_expression_token(expression: String) -> String:
+	if expression.strip_edges().is_empty():
+		return ""
+	for token: String in UNSAFE_TOKENS:
+		var regex: RegEx = RegEx.new()
+		if regex.compile("\\b%s\\b" % token) != OK:
+			continue
+		if regex.search(expression) != null:
+			return token
+	return ""
 
 
 func _arm_step(p_command: String, p_depth: int, p_action: String) -> Dictionary:

@@ -308,7 +308,9 @@ pause pump keeps the overlay interactive while paused; verified with a fake
 remote-debug peer. **M6 implemented (2026-11-09):** native conditional
 breakpoints, hit counts, logpoints, and run-to-line. **M7 implemented
 (2026-11-09):** paused-frame inspection, native line watchpoints, DreamEngine
-observer watch sources, and the native `DreamDebugServer` probe.
+observer watch sources, and the native `DreamDebugServer` probe. **M8 core
+implemented (2026-11-09):** expression blocklist, watch caps, docs, and release
+notes; artifact publishing and manual overlay verification remain.
 
 - VM/ScriptDebugger patch for conditional breakpoints, hit counts, and true data
   watchpoints; extend the debugger marshalling and DAP breakpoint fields.

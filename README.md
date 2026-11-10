@@ -35,7 +35,7 @@ Both are standalone and zero-dependency.  XebugLSP integrates with Xebug automat
 - **Paused-frame inspection** — call stack, locals, members, globals, and in-frame evaluation (`debug.stack/locals/members/globals/eval_frame`)
 - **Native line watchpoints** — watch expressions evaluated each line with change events and optional break (`debug.watch.*`)
 - **8 companion tools** — inspector, profiler, script analyzer, logger, input monitor, network monitor, signal visualizer, debug tooling
-- **156 tests** across 18 test suites
+- **158 tests** across 18 test suites
 - **Zero dependencies** — pure GDScript, no C#, no GDExtension
 
 ### XebugLSP Addon *(new in v1.1.0 — alpha)*
@@ -133,6 +133,9 @@ All tools initialize lazily on first use. No setup required.
 
 - `packages/Xebug/COMMAND_AUTHORING.md` — writing and registering commands
 - `packages/Xebug/modules/README.md` — creating companion modules
+- `docs/ARCHITECTURE.md` — package layout and internals
+- `docs/DEBUGGING.md` — debugger workflow, tiers, safety, and budgets
+- `docs/RELEASE_NOTES.md` — debug tooling release notes
 
 ---
 
