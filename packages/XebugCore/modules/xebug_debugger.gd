@@ -76,6 +76,8 @@ func _register_commands() -> void:
 		"Arms step-over for the next line (editor resumes a paused frame).", "debug.step_over")
 	register_command("debug.step_out", Callable(self, "_cmd_debug_step_out"),
 		"Arms step-out for the next line (editor resumes a paused frame).", "debug.step_out")
+	register_command("debug.run_to", Callable(self, "_cmd_debug_run_to"),
+		"Runs until the given source line, then pauses.", "debug.run_to <source> <line>")
 	register_command("dbg.ui", Callable(self, "_cmd_ui"),
 		"Opens, closes, or toggles the debug workspace overlay.", "dbg.ui [open|close|toggle]")
 	register_command("dbg.palette", Callable(self, "_cmd_palette"),
@@ -617,6 +619,26 @@ func _cmd_debug_step_out(_args: PackedStringArray) -> Dictionary:
 	return _arm_step("debug.step_out", 1, "step_out")
 
 
+func _cmd_debug_run_to(args: PackedStringArray) -> Dictionary:
+	if args.size() < 2:
+		return _err("debug.run_to", "Usage: debug.run_to <source> <line>")
+	if not _engine_active():
+		return _err("debug.run_to", "No active engine debugger. The editor must attach before run-to-line.")
+	var source: String = args[0]
+	var line: int = int(args[1])
+	EngineDebugger.insert_breakpoint(line, source)
+	EngineDebugger.set_breakpoint_temporary(line, source, true)
+	EngineDebugger.set_lines_left(-1)
+	EngineDebugger.set_depth(-1)
+	var queued: bool = _request_dream_action("continue")
+	return {
+		"ok": true,
+		"command": "debug.run_to",
+		"message": "Run-to %s:%d armed; %s." % [
+			source, line, "continue queued" if queued else "resume from the editor"],
+	}
+
+
 func _arm_step(p_command: String, p_depth: int, p_action: String) -> Dictionary:
 	if not _engine_active():
 		return _err(p_command, "No active engine debugger. The editor must attach before stepping.")
@@ -708,6 +730,12 @@ func _apply_breakpoint(bp: XebugBreakpoint) -> bool:
 	if not bp.enabled or not _engine_active():
 		return false
 	EngineDebugger.insert_breakpoint(bp.line, bp.source)
+	if not bp.condition.is_empty():
+		EngineDebugger.set_breakpoint_condition(bp.line, bp.source, bp.condition)
+	if bp.hit_target > 0:
+		EngineDebugger.set_breakpoint_hit_target(bp.line, bp.source, bp.hit_target)
+	if not bp.log_message.is_empty():
+		EngineDebugger.set_breakpoint_log(bp.line, bp.source, bp.log_message)
 	return true
 
 

@@ -305,7 +305,8 @@ column reads remain.
 plus editor-session Continue/Step Over/Step In/Step Out/Pause using the built-in
 debug loop. **M5b implemented (2026-11-09):** DreamEngine `modules/dream_debug`
 pause pump keeps the overlay interactive while paused; verified with a fake
-remote-debug peer. Conditional breakpoints/watchpoints (M6/M7) remain.
+remote-debug peer. **M6 implemented (2026-11-09):** native conditional
+breakpoints, hit counts, logpoints, and run-to-line. Watchpoints (M7) remain.
 
 - VM/ScriptDebugger patch for conditional breakpoints, hit counts, and true data
   watchpoints; extend the debugger marshalling and DAP breakpoint fields.

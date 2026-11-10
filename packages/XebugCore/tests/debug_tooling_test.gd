@@ -38,6 +38,8 @@ func test_debug_commands_registered() -> Dictionary:
 		"dbg.watch.poll", "watch.property", "log.point", "break.list",
 		"break.set", "break.remove", "break.clear", "break.enable",
 		"break.disable", "break.status",
+		"debug.status", "debug.pause", "debug.resume",
+		"debug.step_in", "debug.step_over", "debug.step_out", "debug.run_to",
 	]:
 		if not console.has_command(command):
 			return {"ok": false, "message": "missing command: %s" % command}
@@ -177,3 +179,10 @@ func test_no_dream_commands_without_engine() -> Dictionary:
 		if provider_id != null and String(provider_id) == "dream":
 			return {"ok": false, "message": "dream provider active without DreamEngine"}
 	return {"ok": true, "message": "Dream provider absent without DreamEngine"}
+
+
+func test_debug_run_to_requires_active_debugger() -> Dictionary:
+	var result: Dictionary = _console().execute_command("debug.run_to res://sample.gd 10")
+	if bool(result.get("ok", true)):
+		return {"ok": false, "message": "debug.run_to should fail without an active debugger"}
+	return {"ok": true, "message": "run-to-line gates on an active debugger"}

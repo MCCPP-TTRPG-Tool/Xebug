@@ -90,7 +90,7 @@ All register via the same `XebugConsole.register_command()` API.
 | **XebugInputMonitor** | `input.toggle`, `input.snapshot`, `input.clear`, `input.filter` | 10 |
 | **XebugNetworkMonitor** | `net.toggle`, `net.snapshot`, `net.clear`, `net.status`, `net.log` | 10 |
 | **XebugSignalViz** | `signal.audit`, `signal.orphans`, `signal.verify`, `signal.list`, `signal.scan`, `signal.watch`, `signal.watching`, `signal.viz` | 5 |
-| **XebugDebugger** | `dbg.eval`, `dbg.watch.*`, `watch.property`, `log.point`, `break.*`, `debug.status/pause/resume/step_*`, `dbg.ui`, `dbg.palette`, `xebug.capabilities`, `dbg.session` | 8 |
+| **XebugDebugger** | `dbg.eval`, `dbg.watch.*`, `watch.property`, `log.point`, `break.*`, `debug.status/pause/resume/step_*/run_to`, `dbg.ui`, `dbg.palette`, `xebug.capabilities`, `dbg.session` | 8 |
 
 ---
 
@@ -155,7 +155,7 @@ Detailed guide: [`COMMAND_AUTHORING.md`](COMMAND_AUTHORING.md)
 
 ## Tests
 
-153 tests across 18 suites, run via `test_runner.tscn`:
+154 tests across 18 suites, run via `test_runner.tscn`:
 
 | Suite | Coverage |
 |-------|----------|
