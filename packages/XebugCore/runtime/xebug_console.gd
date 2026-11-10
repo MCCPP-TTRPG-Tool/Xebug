@@ -436,12 +436,13 @@ func _scan_modules() -> void:
 			var full_path: String = modules_path.path_join(file_name)
 			var script: GDScript = load(full_path) as GDScript
 			if script != null and script.can_instantiate():
-				var instance: Node = script.new()
-				if instance != null and instance.has_method("register_command") and instance.get("module_name") != null:
-					var mod_name: String = instance.get("module_name") as String
+				var instance: Object = script.new()
+				if instance != null and instance is Node and instance.has_method("register_command") and instance.get("module_name") != null:
+					var module_node: Node = instance as Node
+					var mod_name: String = module_node.get("module_name") as String
 					if not mod_name.is_empty():
-						instance.name = "XebugModule_%s" % mod_name
-						add_child(instance)
+						module_node.name = "XebugModule_%s" % mod_name
+						add_child(module_node)
 		file_name = dir.get_next()
 	dir.list_dir_end()
 
