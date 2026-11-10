@@ -435,9 +435,9 @@ func _scan_modules() -> void:
 		if not file_name.begins_with(".") and file_name.ends_with(".gd"):
 			var full_path: String = modules_path.path_join(file_name)
 			var script: GDScript = load(full_path) as GDScript
-			if script != null:
+			if script != null and script.can_instantiate():
 				var instance: Node = script.new()
-				if instance.has_method("register_command") and instance.get("module_name") != null:
+				if instance != null and instance.has_method("register_command") and instance.get("module_name") != null:
 					var mod_name: String = instance.get("module_name") as String
 					if not mod_name.is_empty():
 						instance.name = "XebugModule_%s" % mod_name
