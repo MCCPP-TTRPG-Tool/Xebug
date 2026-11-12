@@ -67,3 +67,60 @@ func test_merge_rects_adjacent_and_rows() -> Dictionary:
 	if row_merged.size() != 2:
 		return Support.fail("different rows should not merge")
 	return Support.ok()
+
+
+func test_many_span_batch_is_correct_and_bounded() -> Dictionary:
+	var text: String = "a".repeat(1000)
+	var spans: Array[TextKitSpan] = []
+	for index: int in range(200):
+		spans.append(TextKitSpan.new(index * 5, index * 5 + 5))
+	var started: int = Time.get_ticks_usec()
+	for index: int in range(spans.size()):
+		var rects: Array[Rect2] = TextKitSpanGeometry.rects_for_span_with_provider(
+			text, spans[index], Callable(self, "_provider")
+		)
+		if rects.size() != 1:
+			return Support.fail("span %d produced %d rects" % [index, rects.size()])
+		var expected: Rect2 = Rect2(index * 5 * 10, 0, 50, 20)
+		if rects[0] != expected:
+			return Support.fail("span %d rect %s != %s" % [index, str(rects[0]), str(expected)])
+	var elapsed: int = Time.get_ticks_usec() - started
+	if elapsed > 20000:
+		return Support.fail("200-span batch too slow (O(n^2) regression): %d us" % elapsed)
+	return Support.ok()
+
+
+func test_merge_1000_rows_is_bounded() -> Dictionary:
+	var rects: Array[Rect2] = []
+	for index: int in range(1000):
+		rects.append(Rect2(0, index * 20, 8, 20))
+	var started: int = Time.get_ticks_usec()
+	var merged: Array[Rect2] = TextKitSpanGeometry.merge_rects(rects)
+	var elapsed: int = Time.get_ticks_usec() - started
+	if merged.size() != 1000:
+		return Support.fail("expected 1000 row rects, got %d" % merged.size())
+	if elapsed > 10000:
+		return Support.fail("1000-row merge too slow (O(k^2) regression): %d us" % elapsed)
+	return Support.ok()
+
+
+func test_merge_unsorted_preserves_first_match_order() -> Dictionary:
+	var rects: Array[Rect2] = [
+		Rect2(0, 0, 10, 20),
+		Rect2(20, 0, 10, 20),
+		Rect2(5, 0, 20, 20),
+	]
+	var merged: Array[Rect2] = TextKitSpanGeometry.merge_rects(rects)
+	if merged.size() != 2:
+		return Support.fail("unsorted bridge should keep 2 groups, got %d" % merged.size())
+	if merged[0] != Rect2(0, 0, 25, 20) or merged[1] != Rect2(20, 0, 10, 20):
+		return Support.fail("unsorted first-match order changed: %s" % str(merged))
+	return Support.ok()
+
+
+func test_merge_mixed_row_tolerance_uses_exact_fallback() -> Dictionary:
+	var rects: Array[Rect2] = [Rect2(0, 0, 10, 20), Rect2(10, 1, 10, 20)]
+	var merged: Array[Rect2] = TextKitSpanGeometry.merge_rects(rects)
+	if merged.size() != 1 or merged[0] != Rect2(0, 0, 20, 20):
+		return Support.fail("1px row tolerance should still merge: %s" % str(merged))
+	return Support.ok()
