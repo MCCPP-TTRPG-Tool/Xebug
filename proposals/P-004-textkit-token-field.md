@@ -1,9 +1,8 @@
 # P-004 — TextKit: Token-Aware Text Fields
 
-**Status:** Proposed — M0–M5 implemented 2026-11-11 (model, tokenizers,
-package, field facade, registry, text map, span geometry, diagnostics
-overlay, libraries, fuzzy ranking, popup, validators, quickfixes, JSON, links,
-comparison, stats); history/debug pending
+**Status:** Proposed — M0–M6 implemented 2026-11-11; M7 in progress (Xebug
+breakpoint/watch consumer and host fallback factory implemented; Creatical
+and console input remain)
 **Date:** 2026-11-11
 **Owner:** TBD
 **Target:** `packages/TextKit/` (first-class reusable package), assembled into
@@ -126,11 +125,12 @@ component that can mark a range as invalid or offer replacements.
 
 ### 2.3 First-release scope and definition of done
 
-First release is **M0–M5** (see §19): model, tokenizers, field facade,
+First release is **M0–M6** (see §19): model, tokenizers, field facade,
 CodeEdit backend, overlay, sync libraries/popup, validators/quickfixes, JSON
-keys/scalars, links, comparison, statistics, and the first Xebug word fields plus
-the first Creatical path/CSV fields. It does **not** require history, debug
-commands, or the console input. The full consumer mapping is in §15.7.
+keys/scalars, links, comparison, statistics, opt-in history, and the pure debug
+API/bridge, plus the first Xebug word fields and the first Creatical path/CSV
+fields. It does **not** require the first-customer integrations (M7) or the
+console input. The full consumer mapping is in §15.7.
 
 | Capability | First release? | Notes |
 |---|---|---|
@@ -1760,7 +1760,7 @@ filtering, no unbounded fuzzy distance.
 
 | Risk | Mitigation |
 |---|---|
-| Scope balloons into a full editor | Build M0–M5 for breakpoints + one Creatical field first; generalize only after the seam holds |
+| Scope balloons into a full editor | Build M0–M6 for breakpoints + one Creatical field first; generalize only after the seam holds |
 | Squiggle geometry drifts with theme/font | Use `get_rect_at_line_column()` + font metrics; span union/wrap/clip; scene tests |
 | Popup vs caret click conflict | Separate chevron affordance from caret placement; `Ctrl+Space` path |
 | Popup is a Window, not a Control | Anchor in global coords; handle embedded/native subwindows, focus, clamping, HUD layers above 1024 |
@@ -1790,7 +1790,7 @@ filtering, no unbounded fuzzy distance.
 | M6 | History + debug API + Xebug bridge | `core/history/`, `core/debug/`, `packages/XebugCore/bridges/` | Opt-in history; `textkit.*` commands; inspector payload; no TextKit reference when absent |
 | M7 | First customers | breakpoint/watch/console + Creatical editor | Both consumers on the same classes; fallback factory proven |
 
-M0–M5 are the viable core; M6–M7 land incrementally. The console input is last.
+M0–M6 are implemented; M7a (Xebug consumer + fallback factory) is implemented; Creatical integration and the console input remain. The console input is last.
 M0 is implemented (2026-11-11): `packages/TextKit/core/` plus a 43-test headless
 suite in `packages/TextKit/tests/`, run by `tools/test_textkit.sh`.
 M0.5 is implemented (2026-11-11): `dist/textkit-standalone`, embedded copies in
@@ -1824,6 +1824,16 @@ M5 is implemented (2026-11-11): `TextKitJsonTokenizer` (keys/scalars, escapes,
 invalid JSON, quoted replacements), `TextKitLink`/`TextKitLinkModel`,
 `TextKitCompare`, `TextKitStats`, and field `get_link`/`get_links`/`get_stats`;
 212 headless tests.
+M6 is implemented (2026-11-11): `TextKitHistoryStore` with opt-in field history
+(commit recording, per-key/global caps, sensitive skip, corrupt-file recovery),
+`TextKitDebugAPI`, `XebugTextKitBridge`/`XebugTextKitModule` with `textkit.*`
+commands, library/link adapters, and conditional bridge loading; 225 TextKit
+tests and 276 Xebug tests.
+M7a is implemented (2026-11-11): `TextKitFieldFactory` config-driven creation,
+the `XebugTextField` facade and `XebugTextFieldFactory` LineEdit fallback, and
+migration of the Xebug breakpoint condition/log and watch expression fields;
+229 TextKit tests and 285 Xebug tests, including the no-TextKit fallback row.
+Creatical project integration and console input remain (M7b).
 
 ---
 

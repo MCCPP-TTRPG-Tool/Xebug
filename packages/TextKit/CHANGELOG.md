@@ -1,6 +1,6 @@
 # TextKit Changelog
 
-## 0.1.0 — 2026-11-11 (M0–M5)
+## 0.1.0 — 2026-11-11 (M0–M7 partial)
 
 - Added the model: span, token kind, token, tokenization, diagnostic,
   quickfix, action, edit, and edit plan.
@@ -27,8 +27,17 @@
 - Added `TextKitJsonTokenizer` (keys/scalars, escapes, invalid JSON, quoted
   replacements), `TextKitLink`/`TextKitLinkModel`, `TextKitCompare`, and
   `TextKitStats`; field `get_link`/`get_links`/`get_stats`.
-- Added 212 headless round-trip/span/edit/field/registry/geometry/diagnostic/
-  library/popup/suggestion/validation/quickfix/JSON/link/compare/stats tests.
+- Added `TextKitHistoryStore` and opt-in field history (commit recording,
+  per-key/global caps, sensitive skip, corrupt-file recovery),
+  `TextKitDebugAPI`, and the optional `XebugTextKitBridge`/module with
+  `textkit.*` commands loaded only when TextKit is present.
+- Added `TextKitFieldFactory` (config-driven fields) and the Xebug
+  `XebugTextField` facade/`XebugTextFieldFactory` fallback; migrated the Xebug
+  breakpoint condition/log and watch expression fields. Creatical project
+  integration and console input remain.
+- Added 229 headless round-trip/span/edit/field/registry/geometry/diagnostic/
+  library/popup/suggestion/validation/quickfix/JSON/link/compare/stats/history/
+  debug/factory tests.
 - M4 decision: CodeEdit remains the only v1 backend; a TextKit `LineEdit`
   backend is deferred and `LineEdit` remains a host-side fallback only.
-- No history or debug commands yet.
+- Creatical project integration and console input remain (M7 continuation).

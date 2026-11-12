@@ -40,6 +40,8 @@ var _diagnostics: Array[TextKitDiagnostic] = []
 var _host_diagnostics: Array[TextKitDiagnostic] = []
 var _generation: int = 0
 var _disposed: bool = false
+var _history_store: TextKitHistoryStore = null
+var _history_enabled: bool = true
 
 var _library_override: TextKitLibrary = null
 var _connected_library: TextKitLibrary = null
@@ -260,8 +262,31 @@ func has_blocking_errors() -> bool:
 ## Emits [signal text_submitted] with the current text after validation.
 func commit() -> bool:
 	validate()
+	var ok: bool = not has_blocking_errors()
+	if ok:
+		_record_history()
 	text_submitted.emit(get_value())
-	return not has_blocking_errors()
+	return ok
+
+
+## Sets the host-owned history store.
+func set_history_store(store: TextKitHistoryStore) -> void:
+	_history_store = store
+
+
+## Returns the host-owned history store.
+func get_history_store() -> TextKitHistoryStore:
+	return _history_store
+
+
+## Enables or disables history recording for this field.
+func set_history_enabled(enabled: bool) -> void:
+	_history_enabled = enabled
+
+
+## Returns whether history recording is enabled.
+func is_history_enabled() -> bool:
+	return _history_enabled
 
 
 ## Sets read-only state.
@@ -303,6 +328,57 @@ func get_links() -> Array[TextKitLink]:
 ## Returns token/diagnostic statistics for the current field state.
 func get_stats() -> TextKitStats:
 	return TextKitStats.compute(_tokenization, _diagnostics, _descriptor)
+
+
+## Returns a JSON-safe debug payload for the current field state.
+func get_debug_payload() -> Dictionary:
+	var field_id: String = ""
+	var history_key: String = ""
+	if _descriptor != null:
+		field_id = String(_descriptor.field_id)
+		history_key = String(_descriptor.history_key)
+	var tokens: Array[Dictionary] = []
+	for token: TextKitToken in _tokenization.tokens:
+		var resolved: Variant = token.resolved
+		if resolved != null and typeof(resolved) not in [TYPE_BOOL, TYPE_INT, TYPE_FLOAT, TYPE_STRING]:
+			resolved = String(resolved)
+		tokens.append({
+			"text": token.text,
+			"resolved": resolved,
+			"kind": String(token.kind),
+			"start": token.span.start,
+			"end": token.span.end,
+			"segment_index": token.segment_index,
+		})
+	var diagnostics: Array[Dictionary] = []
+	for diagnostic: TextKitDiagnostic in _diagnostics:
+		var quickfixes: Array[Dictionary] = []
+		for quickfix: TextKitQuickfix in diagnostic.quickfixes:
+			quickfixes.append({
+				"label": quickfix.label,
+				"replacement": quickfix.replacement,
+				"start": quickfix.span.start,
+				"end": quickfix.span.end,
+				"code": String(quickfix.diagnostic_code),
+			})
+		diagnostics.append({
+			"code": String(diagnostic.code),
+			"severity": diagnostic.severity,
+			"message": diagnostic.message,
+			"message_key": String(diagnostic.message_key),
+			"start": diagnostic.span.start,
+			"end": diagnostic.span.end,
+			"quickfixes": quickfixes,
+		})
+	return {
+		"field_id": field_id,
+		"history_key": history_key,
+		"text": get_value(),
+		"generation": _generation,
+		"tokens": tokens,
+		"diagnostics": diagnostics,
+		"stats": get_stats().to_dictionary(),
+	}
 
 
 ## Returns the caret offset in the raw text.
@@ -842,3 +918,16 @@ func _on_popup_closed() -> void:
 	if _backend != null:
 		_backend.submit_on_enter = true
 	popup_closed.emit()
+
+
+## Records a committed, valid value when opt-in history is configured.
+func _record_history() -> void:
+	if not _history_enabled or _history_store == null or _descriptor == null:
+		return
+	if _descriptor.sensitive:
+		return
+	var key: StringName = _descriptor.history_key
+	if String(key).is_empty():
+		return
+	_history_store.record(key, get_value())
+	_history_store.flush()

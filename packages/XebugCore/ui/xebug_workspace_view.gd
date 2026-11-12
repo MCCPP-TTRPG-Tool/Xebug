@@ -20,12 +20,12 @@ var _tabs: TabContainer = null
 
 var _bp_source: LineEdit = null
 var _bp_line: SpinBox = null
-var _bp_condition: LineEdit = null
+var _bp_condition: XebugTextField = null
 var _bp_hit: SpinBox = null
-var _bp_log: LineEdit = null
+var _bp_log: XebugTextField = null
 var _bp_list: ItemList = null
 
-var _watch_expression: LineEdit = null
+var _watch_expression: XebugTextField = null
 var _watch_label: LineEdit = null
 var _watch_base: LineEdit = null
 var _watch_node: LineEdit = null
@@ -131,10 +131,15 @@ func _build_breakpoints_tab() -> void:
 	form.add_child(_label("Line"))
 	form.add_child(_bp_line)
 
-	_bp_condition = LineEdit.new()
-	_bp_condition.placeholder_text = "condition (optional)"
+	_bp_condition = XebugTextFieldFactory.create({
+		"tokenizer": "expression",
+		"single_line": true,
+		"placeholder_text": "condition (optional)",
+		"field_id": "xebug.bp.condition",
+		"context": _context,
+	})
 	form.add_child(_label("Condition"))
-	form.add_child(_bp_condition)
+	form.add_child(_bp_condition.get_control())
 
 	_bp_hit = SpinBox.new()
 	_bp_hit.min_value = 0
@@ -143,10 +148,14 @@ func _build_breakpoints_tab() -> void:
 	form.add_child(_label("Hit target"))
 	form.add_child(_bp_hit)
 
-	_bp_log = LineEdit.new()
-	_bp_log.placeholder_text = "log message (optional)"
+	_bp_log = XebugTextFieldFactory.create({
+		"tokenizer": "word",
+		"single_line": true,
+		"placeholder_text": "log message (optional)",
+		"field_id": "xebug.bp.log",
+	})
 	form.add_child(_label("Logpoint"))
-	form.add_child(_bp_log)
+	form.add_child(_bp_log.get_control())
 
 	var add_button: Button = Button.new()
 	add_button.text = "Add breakpoint"
@@ -177,10 +186,15 @@ func _build_watches_tab() -> void:
 	form.columns = 2
 	tab.add_child(form)
 
-	_watch_expression = LineEdit.new()
-	_watch_expression.placeholder_text = "expression (e.g. health < 50)"
+	_watch_expression = XebugTextFieldFactory.create({
+		"tokenizer": "expression",
+		"single_line": true,
+		"placeholder_text": "expression (e.g. health < 50)",
+		"field_id": "xebug.watch.expression",
+		"context": _context,
+	})
 	form.add_child(_label("Expression"))
-	form.add_child(_watch_expression)
+	form.add_child(_watch_expression.get_control())
 
 	_watch_label = LineEdit.new()
 	_watch_label.placeholder_text = "label (optional)"
@@ -326,11 +340,13 @@ func _on_add_breakpoint() -> void:
 	if source.is_empty():
 		_status_label.text = "source is required"
 		return
+	var condition: String = _bp_condition.text.strip_edges()
+	var diagnostics: Array[Dictionary] = _bp_condition.validate(_context)
 	var bp_id: int = _context.add_breakpoint(
-		source, int(_bp_line.value), _bp_condition.text.strip_edges(),
+		source, int(_bp_line.value), condition,
 		int(_bp_hit.value), _bp_log.text.strip_edges())
 	if bp_id > 0:
-		_status_label.text = "breakpoint #%d added" % bp_id
+		_status_label.text = _diagnostic_status("breakpoint #%d added" % bp_id, diagnostics)
 	else:
 		_status_label.text = "debugger unavailable"
 	refresh()
@@ -363,10 +379,11 @@ func _on_add_expression_watch() -> void:
 	if expression.is_empty():
 		_status_label.text = "expression is required"
 		return
+	var diagnostics: Array[Dictionary] = _watch_expression.validate(_context)
 	var watch_id: int = _context.add_expression_watch(
 		expression, _watch_label.text.strip_edges(), _watch_base.text.strip_edges())
 	if watch_id > 0:
-		_status_label.text = "watch #%d added" % watch_id
+		_status_label.text = _diagnostic_status("watch #%d added" % watch_id, diagnostics)
 	else:
 		_status_label.text = "debugger unavailable"
 	refresh()
@@ -397,6 +414,28 @@ func _on_evaluate_watches() -> void:
 	_status_label.text = "evaluated"
 	_context.evaluate_watches()
 	refresh()
+
+
+## Appends a diagnostic summary to [param p_message] when needed.
+func _diagnostic_status(p_message: String, p_diagnostics: Array[Dictionary]) -> String:
+	if p_diagnostics.is_empty():
+		return p_message
+	var errors: int = 0
+	var warnings: int = 0
+	for diagnostic: Dictionary in p_diagnostics:
+		var severity: int = int(diagnostic.get("severity", 2))
+		if severity >= 3:
+			errors += 1
+		elif severity >= 2:
+			warnings += 1
+	var parts: PackedStringArray = PackedStringArray()
+	if errors > 0:
+		parts.append("%d error(s)" % errors)
+	if warnings > 0:
+		parts.append("%d warning(s)" % warnings)
+	if parts.is_empty():
+		return p_message
+	return "%s (%s)" % [p_message, ", ".join(parts)]
 
 
 func _selected_id(p_list: ItemList) -> int:

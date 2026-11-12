@@ -1,8 +1,9 @@
 # TextKit Authoring Guide
 
-This guide covers the M0–M5 model, tokenizer, field, diagnostics, library,
-popup, validator, quickfix, JSON, link, comparison, and statistics contracts.
-History and debug commands are later milestones.
+This guide covers the M0–M7 model, tokenizer, field, diagnostics, library,
+popup, validator, quickfix, JSON, link, comparison, statistics, history, debug,
+and host-factory contracts. Creatical project integration and console input
+remain.
 
 ## Tokenizer contract
 
@@ -188,6 +189,45 @@ descriptor.library_bindings.append(binding)
   distributions.
 - `TextKitCompare.compare(left, right, tokenizer, ordered)` reports `same`,
   `missing`, `extra`, `conflicts`, and duplicate lists.
+
+## History and debug
+
+- History is opt-in: set `descriptor.history_key` and give the field a
+  `TextKitHistoryStore` with `field.set_history_store(store)`.
+- `field.commit()` records only committed, valid, non-sensitive values.
+  `set_history_enabled(false)` disables recording per field.
+- The store defaults to `user://textkit/history.json`, caps per key/global,
+  discards corrupt files, and exposes `record`/`recent`/`boost`/`clear`/`flush`.
+- `TextKitDebugAPI` is a pure headless surface for fields, tokens, diagnostics,
+  suggestions, links, stats, comparison, history (redacted by default), and
+  validation.
+- The optional Xebug bridge registers `textkit.*` commands only when TextKit is
+  present; a TextKit-absent build does not load or parse it.
+
+## Host factory and fallback
+
+`TextKitFieldFactory.create(config)` builds a field from plain data:
+
+```gdscript
+var field: Control = TextKitFieldFactory.create({
+	"tokenizer": "path",
+	"field_id": "content_editor.mode_id",
+	"libraries": {"path_segment": ["mode", "territory", "faction"]},
+	"single_line": true,
+	"placeholder_text": "mode.authored.id",
+})
+```
+
+Config keys include `tokenizer` (`path`/`csv`/`word`/`json`), `separator`,
+`libraries`, `library_bindings`, `validators`, `field_id`, `history_key`,
+`block_on_error`, `sensitive`, `single_line`, `placeholder_text`, `text`, and
+`link_resolver`.
+
+The Xebug host uses `XebugTextFieldFactory.create(config)`, which returns an
+`XebugTextField` facade over a TextKit field when available or a plain
+`LineEdit` otherwise. The fallback is proven in the `xebug-no-textkit` matrix
+row. The same config can be used by Creatical; console input remains a separate
+integration (last).
 
 ## Adding a tokenizer
 

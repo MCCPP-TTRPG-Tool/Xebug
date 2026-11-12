@@ -4,10 +4,9 @@ TextKit is a reusable, token-aware text-input library for Godot 4.7. The raw
 string is the source of truth; tokens, gaps, diagnostics, and edit plans are
 derived from it.
 
-**Status:** M5 — model, tokenizers (including JSON), package, field facade,
-single-line field, descriptor, registry, diagnostics overlay, libraries, fuzzy
-ranking, suggestion popup, validators, quickfix generation, links, comparison,
-and statistics. No history or debug commands yet.
+**Status:** M7 in progress — M0–M6 complete plus the Xebug breakpoint/watch
+consumer and the config-driven host factory/fallback. Creatical project
+integration and console input remain.
 
 ## Install
 
@@ -50,7 +49,7 @@ Use `TextKitField.create(descriptor, {"single_line": true})` or
 `text_changed(new_text)` and `text_submitted(new_text)`; setting `.text`
 programmatically does not emit `text_changed`.
 
-## M0–M5 features
+## M0–M7 features
 
 - `TextKitSpan`, `TextKitToken`, `TextKitTokenization`, diagnostics, quickfixes,
   actions, edits, and edit plans.
@@ -70,6 +69,10 @@ programmatically does not emit `text_changed`.
   `TextKitCallableValidator` for ordered, read-only validation.
 - `TextKitLink`, `TextKitLinkModel`, `TextKitCompare`, and `TextKitStats` for
   links, diffs, and read-only statistics.
+- `TextKitHistoryStore`, `TextKitDebugAPI`, and the optional Xebug bridge
+  (`textkit.*` commands) for history and debugging.
+- `TextKitFieldFactory` for config-driven field creation, plus the Xebug
+  `XebugTextField` facade and `XebugTextFieldFactory` fallback.
 
 ## Diagnostics
 
@@ -130,6 +133,41 @@ reports token/unique/duplicate counts, library coverage, severity counts, and
 per-kind/per-library distributions. `TextKitCompare` reports `same`, `missing`,
 `extra`, ordered `conflicts`, and duplicates.
 
+## History and debug
+
+```gdscript
+var history: TextKitHistoryStore = TextKitHistoryStore.new()
+field.set_history_store(history)
+descriptor.history_key = &"content_editor.mode_id"
+field.commit() # records only committed, valid, non-sensitive values
+```
+
+History is opt-in: an empty `history_key` disables it, `sensitive` fields are
+never recorded, and `set_history_enabled(false)` disables it per field. The store
+persists to `user://textkit/history.json` by default, caps per key/global, and
+defensively discards corrupt files. `TextKitDebugAPI` is a pure headless surface
+for fields, tokens, diagnostics, suggestions, links, stats, comparison, history
+(redacted by default), and validation. The optional Xebug bridge registers
+`textkit.*` commands only when TextKit is present; a TextKit-absent build never
+loads or parses the bridge.
+
+## First customers and fallback
+
+```gdscript
+var field: Control = TextKitFieldFactory.create({
+	"tokenizer": "path",
+	"field_id": "content_editor.mode_id",
+	"libraries": {"path_segment": ["mode", "territory", "faction"]},
+})
+```
+
+Xebug's breakpoint condition/log and watch expression fields use the
+`XebugTextField` facade; it selects a TextKit field when present and a plain
+`LineEdit` otherwise. The fallback path is exercised by the
+`xebug-no-textkit` matrix row. Creatical can use the same `TextKitFieldFactory`
+config, and the console input remains a separate integration (last, per the
+design).
+
 ## Backend decision
 
 CodeEdit is the only v1 TextKit backend. A `LineEdit`-based TextKit backend
@@ -180,7 +218,7 @@ tools/test_textkit.sh
 ```
 
 The suite is headless and has no Xebug or DreamEngine dependency. It currently
-runs 212 tests.
+runs 229 tests.
 
 ## Supported versions
 

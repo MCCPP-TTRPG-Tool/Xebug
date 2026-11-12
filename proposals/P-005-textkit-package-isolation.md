@@ -1,7 +1,7 @@
 # P-005 — TextKit Package Isolation and Portability
 
-**Status:** Proposed — M0.5 package skeleton/artifacts through M5
-JSON/links/stats implemented 2026-11-11; bridges/history pending
+**Status:** Proposed — M0.5 package skeleton/artifacts through M6
+history/debug/bridge implemented 2026-11-11; M7 host integration in progress
 **Date:** 2026-11-11
 **Owner:** TBD
 **Target:** `packages/TextKit/` as a first-class reusable package; Xebug and
