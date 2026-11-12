@@ -10,6 +10,14 @@ a core copy embedded by the bundle assembler.
 - XebugDream adapter: `addons/xebug_dream/`
 - Discovery: `xebug_provider.tres` is scanned by `XebugConsole` at init
 
+## Runtime registration status
+
+XebugDream is a **debug/observability adapter**, not a game-feature plugin. It is
+explicitly **exempt from `DreamPluginManifest` / `DreamPluginRegistry`**. Its runtime
+contract is the Xebug provider manifest (`xebug_provider.tres`) plus
+`is_available()` / `register(console)` / `shutdown()`, exposing the read-only
+`dream.*` command surface. Do not register it as a game service provider.
+
 ## Capability probe
 
 `XebugDreamProvider.is_available()` resolves `DreamEngine` through

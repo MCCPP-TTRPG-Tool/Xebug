@@ -17,6 +17,8 @@ SHELL="$ROOT/packages/Xebug"
 DREAM="$ROOT/packages/XebugDream"
 TEXTKIT="$ROOT/packages/TextKit"
 DIST="$ROOT/dist"
+mkdir -p "$DIST"
+: > "$DIST/.gdignore"
 
 CORE_VERSION="1.1.0"
 DREAM_VERSION="0.1.0-alpha"
