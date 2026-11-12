@@ -169,6 +169,11 @@ var _providers: Array[Object] = []
 var _providers_scanned: bool = false
 ## Runtime side of the editor debug bridge.
 var _remote_channel: XebugRemoteChannel = null
+## Optional TextKit bridge (present only with TextKit).
+var _textkit_bridge: Object = null
+## Optional dynamic console suggestion controller (present only with TextKit).
+var _suggestion_controller: Object = null
+
 ## Command aliases mapping alias_name → command_name.
 var _aliases: Dictionary = {}
 ## Command permissions mapping command_name → permission_level ("safe", "risky", "destructive").
@@ -215,16 +220,20 @@ func _ready() -> void:
 	_scan_modules()
 	_scan_providers()
 	_load_history()
+	_load_textkit_bridge()
 	_remote_channel = XebugRemoteChannel.new(self)
 	if not Engine.is_editor_hint():
 		set_process_input(true)
 		set_process_unhandled_input(true)
 		_build_in_game_console_ui()
+		_load_suggestion_controller()
 	_instantiation_in_progress = false
 
 
 func _exit_tree() -> void:
 	_save_history()
+	_unload_suggestion_controller()
+	_unload_textkit_bridge()
 	for provider: Object in _providers:
 		if provider.has_method("shutdown"):
 			provider.call("shutdown")
@@ -240,6 +249,113 @@ func _exit_tree() -> void:
 ## Returns the editor-bridge channel, or null.
 func get_remote_channel() -> XebugRemoteChannel:
 	return _remote_channel
+
+
+## Returns the optional TextKit bridge, or null when TextKit is absent.
+func get_textkit_bridge() -> Object:
+	return _textkit_bridge
+
+
+## Returns the optional console suggestion controller, or null when absent.
+##
+## The controller is loaded dynamically only when TextKit is present. Without
+## it the console keeps its own Tab autocomplete and hint label.
+func get_suggestion_controller() -> Object:
+	return _suggestion_controller
+
+
+## Loads the TextKit-backed suggestion controller for the console input.
+func _load_suggestion_controller() -> void:
+	if _suggestion_controller != null or _input_line == null or not _textkit_present():
+		return
+	var controller_path: String = _find_suggestion_controller_path()
+	if controller_path.is_empty():
+		return
+	var script: GDScript = load(controller_path) as GDScript
+	if script == null:
+		return
+	var controller: Object = script.new()
+	if controller == null or not controller.has_method("attach"):
+		return
+	if bool(controller.call("attach", _input_line, self)):
+		_suggestion_controller = controller
+
+
+## Unloads the suggestion controller and detaches it from the input.
+func _unload_suggestion_controller() -> void:
+	if _suggestion_controller != null and _suggestion_controller.has_method("detach"):
+		_suggestion_controller.call("detach")
+	_suggestion_controller = null
+
+
+## Closes any open suggestion popup.
+func _close_suggestions() -> void:
+	if _suggestion_controller != null and _suggestion_controller.has_method("close_popup"):
+		_suggestion_controller.call("close_popup")
+
+
+## Loads the TextKit bridge only when TextKit classes are present.
+func _load_textkit_bridge() -> void:
+	if _textkit_bridge != null or not _textkit_present():
+		return
+	var bridge_path: String = _find_textkit_bridge_path()
+	if bridge_path.is_empty():
+		return
+	var script: GDScript = load(bridge_path) as GDScript
+	if script == null:
+		return
+	var bridge: Object = script.new()
+	if bridge == null or not bridge.has_method("register"):
+		return
+	if bool(bridge.call("register", self)):
+		_textkit_bridge = bridge
+
+
+## Unloads the TextKit bridge when present.
+func _unload_textkit_bridge() -> void:
+	if _textkit_bridge != null and _textkit_bridge.has_method("unregister"):
+		_textkit_bridge.call("unregister")
+	_textkit_bridge = null
+
+
+## Returns true when TextKit classes are registered in this project.
+func _textkit_present() -> bool:
+	for entry: Dictionary in ProjectSettings.get_global_class_list():
+		if String(entry.get("class", "")) == "TextKitField":
+			return true
+	return false
+
+
+## Finds the bridge next to the assembled addon or the core package layout.
+func _find_textkit_bridge_path() -> String:
+	var script_path: String = get_script().resource_path
+	if script_path.is_empty():
+		return ""
+	var base: String = script_path.get_base_dir()
+	var candidates: Array[String] = [
+		base.path_join("bridges/xebug_textkit_bridge.gd"),
+		base.get_base_dir().path_join("bridges/xebug_textkit_bridge.gd"),
+	]
+	for candidate: String in candidates:
+		if ResourceLoader.exists(candidate):
+			return candidate
+	return ""
+
+
+## Finds the suggestion controller next to the assembled addon or core package.
+func _find_suggestion_controller_path() -> String:
+	var script_path: String = get_script().resource_path
+	if script_path.is_empty():
+		return ""
+	var base: String = script_path.get_base_dir()
+	var candidates: Array[String] = [
+		base.path_join("bridges/xebug_textkit_suggestion_controller.gd"),
+		base.get_base_dir().path_join("bridges/xebug_textkit_suggestion_controller.gd"),
+	]
+	for candidate: String in candidates:
+		if ResourceLoader.exists(candidate):
+			return candidate
+	return ""
 
 
 ## Registers (or replaces) a command handler.
@@ -614,6 +730,13 @@ func _input(event: InputEvent) -> void:
 	if not _console_open:
 		return
 
+	if not _console_minimized and _suggestion_controller != null:
+		if _suggestion_controller.has_method("handle_key"):
+			if bool(_suggestion_controller.call("handle_key", event)):
+				if get_viewport() != null:
+					get_viewport().set_input_as_handled()
+				return
+
 	if event is InputEventKey:
 		var key_event: InputEventKey = event
 		if not key_event.pressed or key_event.echo:
@@ -905,6 +1028,7 @@ func _update_console_visibility() -> void:
 		if _console_open:
 			_resize_handle.anchor_bottom = bottom_anchor
 	if not _console_open or _console_minimized:
+		_close_suggestions()
 		if _input_line != null:
 			_input_line.release_focus()
 	_update_passthrough_button()
