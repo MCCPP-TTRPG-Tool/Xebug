@@ -50,11 +50,12 @@ the manifest belongs to `xebug_dream`.
 
 ## Pins and verification
 
-- Source pin: commit `HEAD` of the canonical repo (SignalViz v1.1 is `4d2ad92`;
-  materialize from a clean commit).
-- `BUILD_INFO.json` in each artifact records the commit used by the assembler.
-- Verification: `tools/test_matrix.sh`; it must pass before a release pin is
-  recorded in a Foundry lockfile.
+- **Release:** `v1.1.0` tag. Materialize and test from the tag, not from a dirty
+  worktree.
+- `BUILD_INFO.json` in each artifact must record the tag's commit. A build whose
+  `BUILD_INFO.commit` differs from `git rev-parse v1.1.0` is not a release.
+- Verification: `tools/test_matrix.sh` must pass from the clean tag before a
+  Foundry lockfile records the pin.
 - `.uid` files are Godot-generated. Do not write them back into the canonical
   source; a linked check may generate sidecars in the target and `doctor` must
   exclude them from cross-copy hashes.
