@@ -8,6 +8,80 @@ keeping the standalone addon zero-dependency.
 
 ---
 
+## SignalViz v1.1 — Divided Viewport (2026-11-11)
+
+Signal Visualizer split-workspace redesign. Guide: `docs/SIGNAL_VISUALIZER.md`;
+spec: `planning/Xebug_SignalViz/REDESIGN_V1.1_DIVIDED_VIEW.md`.
+
+### New
+
+- `SignalVizFileTree` (`extends Tree`): Godot-style three-column filesystem
+  (`Name`/`Sig`/`Conn`), visible `res://` root, expanded folders, folder/`.gd`/
+  `.tscn` colors, per-row path metadata, selection/activation signals, and
+  related-path background highlighting.
+- `SignalVizBoard` (`extends ScrollContainer`): scrollable signal cards grouped
+  `BROKEN → ORPHANED → HEALTHY`, state-bordered cards with declaration/
+  connection/emit counts, up to 3 related files plus `+N`, broken target
+  methods, single-click select, double-click activate, search-spotlight dimming,
+  and category filters that hide cards and empty sections.
+- `SignalVizPanel` is now an `HSplitContainer`: filesystem pane (min 260 px,
+  initial split ~300) beside a `TabContainer` with **Signals** (default board)
+  and **Graph** (the v1.0 canvas).
+- `SignalVizCanvas.select_element(kind, key)`: select and redraw without changing
+  zoom or pan, used for cross-pane sync.
+
+### Changed
+
+- Selection is shared across the file tree, board, graph, and detail pane;
+  related elements highlight without being hidden.
+- `signal.viz` opens the split workspace on the Signals tab; `signal.viz.focus`
+  switches to the appropriate pane and reveals the element.
+- The public `signal.*` command names and result contract are unchanged.
+
+### Tests
+
+- 274 tests pass standalone; 274 pass with the adapter absent.
+- Xebug matrix rows `bundle-import` (clean) and `dream-present` (checks pass)
+  also verified with the committed matrix script.
+
+---
+
+## SignalViz v1.0 (2026-11-11)
+
+Signal Visualizer redesign. Guide: `docs/SIGNAL_VISUALIZER.md`; spec:
+`planning/Xebug_SignalViz/REDESIGN_V1.0.md`.
+
+### New
+
+- Pure layer: `SignalVizModel`, `SignalVizTree`, `SignalVizLayout`,
+  `SignalVizFilter`, `SignalScanCache`, `SignalWatchController`.
+- `SignalVizPanel`: search spotlight, category toggles, builtins toggle,
+  Fit/Reset/Rescan, one-line legend, and a detail pane with `res://path:line`.
+- Commands: `signal.viz.rescan`, `signal.viz.filter`, `signal.viz.focus`,
+  `signal.viz.reset`, `signal.viz.export`.
+
+### Changed
+
+- `SignalVizCanvas` rewritten as presentation/input only: stable world layout,
+  viewport culling, zoom LOD, cursor-anchored zoom, middle/right-drag pan,
+  selection/focus/dimming, cached sampled-polylines, Okabe–Ito palette.
+- Runtime and editor dock share one scan snapshot and one graph panel.
+- `signal.watch` opens only the compact watch panel; the graph is `signal.viz`.
+- `signal.unwatch *` now unwatches all nodes; unwatch really disconnects.
+
+### Fixed
+
+- Scanner: comment/string state machine, `.tscn` attribute parsing, efficient
+  line lookup.
+- Audit: per-file resolution, builtin whitelist, no input mutation.
+
+### Tests
+
+- 251 tests pass across 28 suites; standalone/adapter-absent/bundle-import
+  clean; Dream-present checks pass.
+
+---
+
 ## Highlights
 
 ### Standalone (stock Godot)
@@ -19,7 +93,7 @@ keeping the standalone addon zero-dependency.
 - Expression safety: dangerous identifiers are blocked unless `--unsafe`.
 - Editor bridge: remote command prompt, session tab, built-in breakpoint
   mirroring, Continue/Step/Pause controls.
-- 158 tests across 18 suites.
+- 158 tests across 18 suites (release-time count; current: 251 across 28).
 
 ### DreamEngine tier
 

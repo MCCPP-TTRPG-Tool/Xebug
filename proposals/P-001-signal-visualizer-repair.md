@@ -1,11 +1,13 @@
 # P-001 — Signal Visualizer Repair
 
-**Status:** Implemented in master (2026-11-09) — automated tests pass; external resync pending
+**Status:** Superseded (2026-11-11) — repair-only scope closed by the SignalViz v1.0 redesign. The v1.0 work absorbs and extends the fixes below; see `planning/Xebug_SignalViz/REDESIGN_V1.0.md` and `docs/SIGNAL_VISUALIZER.md`.
 **Date:** 2026-11-07
 **Owner:** TBD
 **Target repository:** `~/Godot/Tools/xebug_master/Xebug` (`packages/Xebug/`)
 **Related:**
-- `~/Godot/Tools/xebug_master/planning/Xebug_SignalViz/docs/VISUAL_ARCHITECTURE.md` (design intent)
+- `~/Godot/Tools/xebug_master/planning/Xebug_SignalViz/REDESIGN_V1.0.md` (v1.0 implementation source of truth)
+- `~/Godot/Tools/xebug_master/Xebug/docs/SIGNAL_VISUALIZER.md` (public guide)
+- `~/Godot/Tools/xebug_master/planning/Xebug_SignalViz/docs/VISUAL_ARCHITECTURE.md` (historical design intent)
 - `~/Godot/Tools/xebug_master/planning/Xebug_SignalViz/docs/XEBUG_PROPOSAL.md` (handoff proposal)
 - `~/Godot/Tools/xebug_master/planning/BACKLOG.md`, `WORKFLOW.md`, `XEBUG_UPDATE.md`
 - DreamEngine `docs/REVIEW_2026-10-24.md` §A3 (rename-sweep string damage)

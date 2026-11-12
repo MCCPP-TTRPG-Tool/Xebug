@@ -35,7 +35,8 @@ Both are standalone and zero-dependency.  XebugLSP integrates with Xebug automat
 - **Paused-frame inspection** — call stack, locals, members, globals, and in-frame evaluation (`debug.stack/locals/members/globals/eval_frame`)
 - **Native line watchpoints** — watch expressions evaluated each line with change events and optional break (`debug.watch.*`)
 - **8 companion tools** — inspector, profiler, script analyzer, logger, input monitor, network monitor, signal visualizer, debug tooling
-- **158 tests** across 18 test suites
+- **Signal Visualizer v1.1** — project-wide static signal workbench shared by the editor dock and runtime overlay: a divided workspace with a three-column filesystem tree, a state-grouped signal board (broken/orphaned/healthy), and a Graph tab with the v1.0 world-space canvas; search spotlight, category filters, cross-pane selection sync, and `signal.viz.*` commands
+- **274 tests** across 30 test suites (standalone, adapter-absent, bundle-import, and dream-present verified with the committed matrix script)
 - **Zero dependencies** — pure GDScript, no C#, no GDExtension
 
 ### XebugLSP Addon *(new in v1.1.0 — alpha)*
@@ -124,7 +125,7 @@ All tools initialize lazily on first use. No setup required.
 | **Logger** | `xebug_logger.gd` | `logger.toggle`, `logger.level`, `logger.clear`, `logger.snapshot`, `logger.add`, `logger.search` |
 | **Input Monitor** | `xebug_input_monitor.gd` | `input.toggle`, `input.snapshot`, `input.clear`, `input.filter` |
 | **Network Monitor** | `xebug_network_monitor.gd` | `net.toggle`, `net.snapshot`, `net.clear`, `net.status`, `net.log` |
-| **Signal Visualizer** | `modules/xebug_signal_viz.gd` | `signal.audit`, `signal.orphans`, `signal.verify`, `signal.list`, `signal.scan`, `signal.watch`, `signal.watching`, `signal.viz` |
+| **Signal Visualizer** | `modules/xebug_signal_viz.gd` | `signal.audit`, `signal.orphans`, `signal.verify`, `signal.list`, `signal.info`, `signal.connections`, `signal.incoming`, `signal.scan`, `signal.watch`, `signal.unwatch`, `signal.watching`, `signal.viz`, `signal.viz.rescan`, `signal.viz.filter`, `signal.viz.focus`, `signal.viz.reset`, `signal.viz.export` |
 | **Debug Tooling** | `modules/xebug_debugger.gd` | `dbg.eval`, `dbg.watch.*`, `watch.property`, `log.point`, `break.*`, `debug.*`, `dbg.ui`, `dbg.palette`, `xebug.capabilities`, `dbg.session` |
 
 ---
@@ -134,6 +135,7 @@ All tools initialize lazily on first use. No setup required.
 - `packages/Xebug/COMMAND_AUTHORING.md` — writing and registering commands
 - `packages/Xebug/modules/README.md` — creating companion modules
 - `docs/ARCHITECTURE.md` — package layout and internals
+- `docs/SIGNAL_VISUALIZER.md` — Signal Visualizer user and maintenance guide
 - `docs/DEBUGGING.md` — debugger workflow, tiers, safety, and budgets
 - `docs/RELEASE_NOTES.md` — debug tooling release notes
 

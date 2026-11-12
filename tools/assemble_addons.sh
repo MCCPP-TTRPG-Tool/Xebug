@@ -83,6 +83,9 @@ copy_core() {
 	cp -r "$CORE/ui" "$dest/ui"
 	cp -r "$CORE/editor" "$dest/editor"
 	cp -r "$CORE/tests" "$dest/tests"
+	if [ -d "$CORE/bridges" ]; then
+		cp -r "$CORE/bridges" "$dest/bridges"
+	fi
 }
 
 copy_textkit() {

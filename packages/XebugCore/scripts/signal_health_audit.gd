@@ -15,19 +15,62 @@ const CATEGORY_HEALTHY: String = "healthy"
 const CATEGORY_ORPHANED: String = "orphaned"
 const CATEGORY_BROKEN: String = "broken"
 
+const BUILTIN_METHODS: Dictionary = {
+	"_init": true,
+	"_ready": true,
+	"_process": true,
+	"_physics_process": true,
+	"_input": true,
+	"_unhandled_input": true,
+	"_unhandled_key_input": true,
+	"_notification": true,
+	"_enter_tree": true,
+	"_exit_tree": true,
+	"queue_free": true,
+	"free": true,
+	"set_deferred": true,
+	"call_deferred": true,
+	"emit_signal": true,
+	"call": true,
+	"callv": true,
+	"bind": true,
+	"unbind": true,
+	"is_connected": true,
+	"connect": true,
+	"disconnect": true,
+	"get": true,
+	"set": true,
+	"has_method": true,
+	"duplicate": true,
+	"print": true,
+	"push_warning": true,
+	"push_error": true
+}
+
 
 ## Runs a full audit on scan data from [method SignalSourceTools.scan_project].
-## [return] {healthy, orphaned, broken, summary: {total_signals, ...}}
+## The caller's scan dictionaries are never mutated.
+## [return] {healthy, orphaned, broken, warnings, summary: {total_signals, ...}}
 func audit(scan_data: Dictionary) -> Dictionary:
 	var report: Dictionary = _init_report(scan_data)
 
 	var all_signals: Dictionary = {}
-	var all_functions: Dictionary = {}
-	var all_connections: Array = []
-	var all_emits: Array = []
+	var functions_by_file: Dictionary = {}
+	var all_function_names: Dictionary = {}
+	var all_connections: Array[Dictionary] = []
+	var all_emits: Array[Dictionary] = []
 
 	for file_scan: Dictionary in scan_data.get("files", []):
 		var path: String = String(file_scan.get("path", ""))
+
+		var file_functions: Dictionary = {}
+		for func_def: Dictionary in file_scan.get("functions", []):
+			var fname: String = String(func_def.get("name", ""))
+			if fname.is_empty():
+				continue
+			file_functions[fname] = true
+			all_function_names[fname] = true
+		functions_by_file[path] = file_functions
 
 		for decl: Dictionary in file_scan.get("declared", []):
 			var name: String = String(decl.get("name", ""))
@@ -42,34 +85,30 @@ func audit(scan_data: Dictionary) -> Dictionary:
 			})
 
 		for conn: Dictionary in file_scan.get("connections", []):
-			conn["_file"] = path
-			all_connections.append(conn)
+			var decorated_conn: Dictionary = conn.duplicate(true)
+			decorated_conn["_file"] = path
+			all_connections.append(decorated_conn)
 
 		for emit: Dictionary in file_scan.get("emits", []):
-			emit["_file"] = path
-			all_emits.append(emit)
-
-		for func_def: Dictionary in file_scan.get("functions", []):
-			var fname: String = String(func_def.get("name", ""))
-			if fname.is_empty():
-				continue
-			if not all_functions.has(fname):
-				all_functions[fname] = []
-			all_functions[fname].append({
-				"file": path,
-				"line": int(func_def.get("line", 0))
-			})
+			var decorated_emit: Dictionary = emit.duplicate(true)
+			decorated_emit["_file"] = path
+			all_emits.append(decorated_emit)
 
 	report["summary"]["total_signals"] = all_signals.size()
 	report["summary"]["total_connections"] = all_connections.size()
 	report["summary"]["total_emits"] = all_emits.size()
 
-	for sig_name: String in all_signals:
+	var signal_names: Array = all_signals.keys()
+	signal_names.sort()
+
+	for sig_name: String in signal_names:
 		var sig_data: Dictionary = all_signals[sig_name]
 		var in_connects: Array = _filter_by_signal(all_connections, sig_name)
 		var in_emits: Array = _filter_by_signal(all_emits, sig_name)
 
-		var broken_items: Array = _find_broken_connections(in_connects, all_functions)
+		var broken_items: Array[Dictionary] = _find_broken_connections(
+			in_connects, functions_by_file, all_function_names
+		)
 		var has_any_broken: bool = not broken_items.is_empty()
 
 		for broken_item: Dictionary in broken_items:
@@ -180,21 +219,70 @@ func _filter_by_signal(items: Array, signal_name: String) -> Array:
 	return result
 
 
-func _find_broken_connections(connections: Array, all_functions: Dictionary) -> Array:
-	var result: Array = []
+func _find_broken_connections(
+	connections: Array,
+	functions_by_file: Dictionary,
+	all_function_names: Dictionary
+) -> Array[Dictionary]:
+	var result: Array[Dictionary] = []
 	for conn: Dictionary in connections:
-		var target: String = String(conn.get("target_method", ""))
-		if target.is_empty() or target == "?":
+		var classification: Dictionary = _classify_target(conn, functions_by_file, all_function_names)
+		if not bool(classification.get("broken", false)):
 			continue
-		if not all_functions.has(target):
-			result.append({
-				"signal_name": String(conn.get("signal_name", "")),
-				"file": String(conn.get("_file", "")),
-				"line": int(conn.get("line", 0)),
-				"target_method": target,
-				"reason": "Method '%s' not found in any scanned file." % target
-			})
+		result.append({
+			"signal_name": String(conn.get("signal_name", "")),
+			"file": String(conn.get("_file", "")),
+			"line": int(conn.get("line", 0)),
+			"target_method": String(conn.get("target_method", "")),
+			"reason": String(classification.get("reason", "")),
+			"confidence": String(classification.get("confidence", "low"))
+		})
 	return result
+
+
+func _classify_target(
+	conn: Dictionary,
+	functions_by_file: Dictionary,
+	all_function_names: Dictionary
+) -> Dictionary:
+	var target: String = String(conn.get("target_method", "")).strip_edges()
+	if _is_never_broken_target(target):
+		return {"broken": false}
+
+	var file_path: String = String(conn.get("_file", ""))
+	var file_functions: Dictionary = functions_by_file.get(file_path, {})
+	var receiver: String = String(conn.get("receiver", ""))
+	var is_callable: bool = bool(conn.get("is_callable", false))
+
+	if is_callable or receiver == "self":
+		if file_functions.has(target):
+			return {"broken": false}
+		return {
+			"broken": true,
+			"confidence": "high",
+			"reason": "Method '%s' is not defined in %s." % [target, file_path]
+		}
+
+	if not receiver.is_empty() or target.contains("."):
+		return {"broken": false, "confidence": "low"}
+
+	if file_functions.has(target):
+		return {"broken": false}
+	if all_function_names.has(target):
+		return {"broken": false, "confidence": "low"}
+	return {
+		"broken": true,
+		"confidence": "low",
+		"reason": "Method '%s' not found in any scanned file." % target
+	}
+
+
+func _is_never_broken_target(target: String) -> bool:
+	if target.is_empty() or target == "?" or target == "self" or target == "Callable":
+		return true
+	if target.contains("(") or target.contains(")") or target.contains(" ") or target.contains("\t"):
+		return true
+	return BUILTIN_METHODS.has(target)
 
 
 func _deduplicate_broken(broken: Array) -> Array:

@@ -102,9 +102,14 @@ func test_tree_paths_are_plain_res_paths() -> Dictionary:
 	canvas.free()
 	if rows.is_empty():
 		return {"ok": false, "message": "flat list is empty"}
-	var path: String = String(rows[0].get("path", ""))
-	if path != "res://a.gd":
-		return {"ok": false, "message": "unexpected tree path: %s" % path}
+	var found_path: String = ""
+	for row: Variant in rows:
+		var row_dict: Dictionary = row as Dictionary
+		if String(row_dict.get("name", "")) == "a.gd":
+			found_path = String(row_dict.get("path", ""))
+			break
+	if found_path != "res://a.gd":
+		return {"ok": false, "message": "unexpected tree path: %s" % found_path}
 	return {"ok": true, "message": "tree path is plain res://"}
 
 
@@ -139,3 +144,70 @@ func test_no_rename_sweep_damage() -> Dictionary:
 	if not damaged.is_empty():
 		return {"ok": false, "message": "rename damage in %s" % [damaged]}
 	return {"ok": true, "message": "no rename-sweep damage"}
+
+
+func _nested_scan() -> Dictionary:
+	return {
+		"files": [{
+			"path": "res://scripts/a.gd",
+			"type": "gdscript",
+			"declared": [{"name": "tick", "line": 3}],
+			"connections": [{"signal_name": "tick", "line": 8, "target_method": "_on_tick"}],
+			"emits": [{"signal_name": "tick", "line": 12}],
+			"functions": [{"name": "_on_tick", "line": 8}]
+		}]
+	}
+
+
+func _nested_audit() -> Dictionary:
+	return {
+		"healthy": [{
+			"signal_name": "tick",
+			"declared_in": [{"file": "res://scripts/a.gd", "line": 3}],
+			"connection_count": 1,
+			"emit_count": 1
+		}],
+		"orphaned": [],
+		"broken": []
+	}
+
+
+func test_snapshot_atomically_expands_and_routes() -> Dictionary:
+	var canvas: Control = _new_canvas()
+	if canvas == null:
+		return {"ok": false, "message": "could not load canvas script"}
+	canvas.call("set_signal_data", _nested_audit(), _nested_scan())
+	var rows: Array = canvas.get("_flat_rows") as Array
+	var arrows: Array = canvas.get("_arrows") as Array
+	var found_deep_file: bool = false
+	for row: Variant in rows:
+		if String((row as Dictionary).get("path", "")) == "res://scripts/a.gd":
+			found_deep_file = true
+			break
+	var first_count: int = arrows.size()
+	canvas.call("set_signal_data", _nested_audit(), _nested_scan())
+	var second_count: int = (canvas.get("_arrows") as Array).size()
+	canvas.free()
+	if not found_deep_file:
+		return {"ok": false, "message": "nested file was not expanded by default"}
+	if first_count < 1:
+		return {"ok": false, "message": "no arrows were built"}
+	if second_count != first_count:
+		return {"ok": false, "message": "snapshot rebuild was not deterministic"}
+	return {"ok": true, "message": "snapshot expands dirs and rebuilds deterministically"}
+
+
+func test_snapshot_does_not_depend_on_setter_order() -> Dictionary:
+	var canvas: Control = _new_canvas()
+	if canvas == null:
+		return {"ok": false, "message": "could not load canvas script"}
+	canvas.call("set_signal_data", _nested_audit(), _nested_scan())
+	canvas.call("set_tree_data", _sample_tree())
+	var rows: Array = canvas.get("_flat_rows") as Array
+	var anchors: Dictionary = canvas.get("_file_anchors") as Dictionary
+	canvas.free()
+	if rows.is_empty():
+		return {"ok": false, "message": "rows were cleared by the legacy tree setter"}
+	if not anchors.has("res://scripts/a.gd"):
+		return {"ok": false, "message": "file anchor missing after out-of-order setters"}
+	return {"ok": true, "message": "snapshot remains valid regardless of setter order"}

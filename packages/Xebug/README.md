@@ -89,8 +89,16 @@ All register via the same `XebugConsole.register_command()` API.
 | **XebugLogger** | `logger.toggle`, `logger.level`, `logger.clear`, `logger.snapshot`, `logger.add`, `logger.search` | 16 |
 | **XebugInputMonitor** | `input.toggle`, `input.snapshot`, `input.clear`, `input.filter` | 10 |
 | **XebugNetworkMonitor** | `net.toggle`, `net.snapshot`, `net.clear`, `net.status`, `net.log` | 10 |
-| **XebugSignalViz** | `signal.audit`, `signal.orphans`, `signal.verify`, `signal.list`, `signal.scan`, `signal.watch`, `signal.watching`, `signal.viz` | 5 |
+| **XebugSignalViz** | `signal.audit`, `signal.orphans`, `signal.verify`, `signal.list`, `signal.info`, `signal.connections`, `signal.incoming`, `signal.scan`, `signal.watch`, `signal.unwatch`, `signal.watching`, `signal.viz`, `signal.viz.rescan`, `signal.viz.filter`, `signal.viz.focus`, `signal.viz.reset`, `signal.viz.export` | 119 |
 | **XebugDebugger** | `dbg.eval`, `dbg.watch.*`, `watch.property`, `log.point`, `break.*`, `debug.status/pause/resume/step_*/run_to/stack/locals/members/globals/eval_frame/watch.*`, `dbg.ui`, `dbg.palette`, `xebug.capabilities`, `dbg.session` | 8 |
+
+**Signal Visualizer v1.1** is a project-wide static signal workbench. The editor
+dock (**Project → Tools → Xebug → Signal Visualizer**) and the runtime
+`signal.viz` overlay share one scan snapshot and one divided workspace: a
+three-column filesystem tree, a state-grouped signal board (broken/orphaned/
+healthy), and a Graph tab with the v1.0 canvas. Selection syncs across all panes.
+The `signal.viz.*` commands are unchanged. See
+[`../../docs/SIGNAL_VISUALIZER.md`](../../docs/SIGNAL_VISUALIZER.md).
 
 ---
 
@@ -157,7 +165,7 @@ Debugging guide: [`../../docs/DEBUGGING.md`](../../docs/DEBUGGING.md)
 
 ## Tests
 
-158 tests across 18 suites, run via `test_runner.tscn`:
+274 tests across 30 suites, run via `test_runner.tscn`:
 
 | Suite | Coverage |
 |-------|----------|
@@ -174,7 +182,19 @@ Debugging guide: [`../../docs/DEBUGGING.md`](../../docs/DEBUGGING.md)
 | `logger_test.gd` | Logger commands and API |
 | `input_monitor_test.gd` | Input event capture commands |
 | `network_monitor_test.gd` | Network peer event commands |
-| `signal_viz_test.gd` | View transform, zoom anchoring, path/anchor consistency, string hygiene |
+| `signal_viz_test.gd` | Canvas view transform, zoom anchoring, atomic snapshots, path/anchor consistency |
+| `signal_source_tools_test.gd` | Scanner state machine, comments/strings, `.tscn` attributes, line numbers |
+| `signal_health_audit_test.gd` | Healthy/orphaned/broken classification, per-file resolution, builtin whitelist |
+| `signal_viz_model_test.gd` | File/signal/edge normalization, generation, lookup, summary |
+| `signal_viz_tree_test.gd` | Root row, default expansion, flatten, anchors, counts |
+| `signal_viz_layout_test.gd` | Stable hub positions, viewport independence, arrow directions, hit-test |
+| `signal_viz_filter_test.gd` | Queries, category filters, builtins, serialization |
+| `signal_viz_file_tree_test.gd` | Filesystem tree build, columns, selection, activation, related highlighting |
+| `signal_viz_board_test.gd` | Card grouping, filters, selection/focus, related highlighting |
+| `signal_scan_cache_test.gd` | One scan per snapshot, force refresh, scope isolation, invalidation |
+| `signal_watch_controller_test.gd` | Connect/emit, real disconnect, re-watch count, log cap |
+| `signal_viz_panel_test.gd` | Toolbar, filter sync, selection detail, summary |
+| `signal_viz_command_test.gd` | `signal.viz.*` command result contracts |
 | `debug_tooling_test.gd` | Eval, watches, property watchpoints, breakpoint store, inspect.set/undo |
 | `debug_ui_test.gd` | Context resolution, palette index/filter, workspace instantiation, overlay toggle |
 | `remote_channel_test.gd` | Editor-bridge exec/session/eval/ping request handling |

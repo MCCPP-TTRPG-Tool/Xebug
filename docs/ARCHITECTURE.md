@@ -57,8 +57,17 @@ packages/
 │   │   ├── xebug_debugger.gd         eval, watches, logpoints, breakpoints
 │   │   └── xebug_signal_viz.gd       signal audit + visualizer overlay
 │   ├── scripts/
-│   │   ├── signal_viz_canvas.gd      custom-drawn tree/hub/arrow canvas
-│   │   ├── signal_source_tools.gd    regex static scanner
+│   │   ├── signal_viz_file_tree.gd   three-column filesystem tree
+│   │   ├── signal_viz_board.gd       grouped signal card board
+│   │   ├── signal_viz_canvas.gd      presentation/input canvas (culling, LOD)
+│   │   ├── signal_viz_panel.gd       split workspace: toolbar/tabs/detail/sync
+│   │   ├── signal_viz_model.gd       normalized files/signals/edges
+│   │   ├── signal_viz_tree.gd        tree build, flatten, anchors
+│   │   ├── signal_viz_layout.gd      stable world-space rows/hubs/arrows
+│   │   ├── signal_viz_filter.gd      query and category/state filters
+│   │   ├── signal_scan_cache.gd      one scan/report/model snapshot
+│   │   ├── signal_watch_controller.gd connect/disconnect + emission log
+│   │   ├── signal_source_tools.gd    scanner: state machine, tscn parser
 │   │   └── signal_health_audit.gd    healthy/orphaned/broken classification
 │   └── tests/                        headless test suites + test_runner.tscn
 ├── Xebug/                       standalone product shell (plugin.cfg, README)
@@ -193,40 +202,74 @@ Command history is persisted to `user://xebug_history.json`.
 
 Each tool owns its own overlay/state and registers commands through
 `XebugConsole`. The exception is the Signal Visualizer, which is discovered as a
-module and also manages a custom-drawn canvas.
+module and also manages a split workspace (filesystem tree, signal board, graph).
 
 ---
 
-## 8. Signal Visualizer data flow
+## 8. Signal Visualizer
+
+SignalViz v1.1 is a project-wide static signal workbench shared by the editor
+dock and the runtime overlay. Full user/maintenance guide:
+`docs/SIGNAL_VISUALIZER.md`. Design specs:
+`planning/Xebug_SignalViz/REDESIGN_V1.0.md` (pure layer and graph) and
+`planning/Xebug_SignalViz/REDESIGN_V1.1_DIVIDED_VIEW.md` (divided viewport).
+
+The panel is an `HSplitContainer`: a filesystem pane on the left and a
+`TabContainer` with **Signals** (`SignalVizBoard`) and **Graph**
+(`SignalVizCanvas`) on the right, with a detail pane below.
 
 ```
-SignalSourceTools.scan_project()  ->  scan: {files:[{path, type, declared, connections, emits}]}
-SignalHealthAudit.audit(scan)     ->  report: {healthy[], orphaned[], broken[], summary{}}
+SignalSourceTools.scan_directory()  ->  scan: {files:[{path, type, declared, connections, emits}]}
+SignalHealthAudit.audit(scan)       ->  report: {healthy[], orphaned[], broken[], summary{}}
+SignalScanCache.get_snapshot()      ->  scans once; derives report + model from that scan
+SignalVizModel.from_scan(scan, report)
+        -> SignalVizTree (rows, expansion, anchors)
+        -> SignalVizLayout (world-space rows/hubs/arrows, hit-test)
+        -> SignalVizFilter (query spotlight, category/state filters)
+        -> SignalVizFileTree (filesystem tab, path metadata, related rows)
+        -> SignalVizBoard (signals tab, grouped cards, related cards)
+        -> SignalVizCanvas (graph tab, presentation/input only)
+        -> SignalVizPanel (split host, toolbar, tabs, detail, selection sync)
 
-editor dock:  xebug_console_plugin._refresh_signal_viz()
-                -> _build_tree_from_scan(scan)
-                -> canvas.set_tree_data(tree)
-                -> canvas.set_signal_data(report, scan)
-
-runtime:      XebugSignalViz._cmd_viz()
-                -> _get_cached_scan()
-                -> _build_filesystem_tree(scan)
-                -> canvas.set_tree_data(tree)
-                -> canvas.set_signal_data(audit, scan)
+editor dock:  xebug_console_plugin._refresh_signal_viz() -> SignalVizPanel.set_model()
+runtime:      XebugSignalViz._cmd_viz() -> SignalVizPanel.set_model()
 ```
+
+The pure layer (`SignalVizModel`, `SignalVizTree`, `SignalVizLayout`,
+`SignalVizFilter`, `SignalScanCache`, `SignalWatchController`) extends
+`RefCounted` and holds no UI state. `XebugSignalViz` and
+`xebug_console_plugin.gd` are thin hosts: they scan, then hand a model to the
+panel. `signal.viz.*` commands (`rescan`, `filter`, `focus`, `reset`, `export`)
+operate on the same panel and cache. `SignalWatchController` stores the exact
+`Callable` so `signal.unwatch` really disconnects.
+
+### Selection sync
+
+`SignalVizPanel` owns selection state and routes it across the panes:
+
+- file selection → board highlights signals touching that file, detail shows the
+  file, graph selection updates;
+- board card selection → file tree highlights files touching that signal, detail
+  shows the signal, graph selection updates;
+- graph selection → file tree and board highlight related elements;
+- `focus_on("hub", name)` switches to Signals and selects the card;
+  `focus_on("row", path)` selects the tree row and highlights related cards;
+- `SignalVizCanvas.select_element(kind, key)` selects and redraws without
+  changing zoom or pan.
 
 Canvas rendering order in `SignalVizCanvas._draw()`:
 
 1. background in screen space;
-2. `draw_set_transform(_view_offset, 0.0, Vector2(_zoom, _zoom))`;
+2. apply the view transform (world space);
 3. arrows, hubs, tree rows, selection outline in world space.
 
-File leaves store a plain `res://` path in `path`; the scan and audit reports use
-the same shape, so `_file_anchors` lookups succeed and arrows are built. Icons
-are drawn as vectors, so the view does not depend on an icon font.
+Rows, hubs, and anchors are stable world coordinates: viewport changes only move
+the view transform. Drawing culls to the visible world rect, applies zoom LOD
+(`< 0.35` structure only, `0.35–0.65` no edge labels, `>= 0.65` full detail),
+and reuses cached sampled-polylines for curves.
 
-See `planning/VISUAL_ARCHITECTURE.md` for design intent and `proposals/` for
-in-flight work.
+See `planning/Xebug_SignalViz/docs/VISUAL_ARCHITECTURE.md` for historical design
+intent and `proposals/` for in-flight work.
 
 ---
 
@@ -262,7 +305,7 @@ The plugin never owns runtime state; the console and companion tools do.
 - `tests/test_runner.tscn` / `test_runner.gd` discover and run every
   `test_*` method in `*_test.gd` under `tests/`.
 - Each test returns `{ok: bool, message: String}`.
-- Current coverage: 18 suites, 158 tests. Run headless with:
+- Current coverage: 30 suites, 274 tests. Run headless with:
   ```
   godot --path <project> --headless res://addons/xebug_command_console/tests/test_runner.tscn
   ```
@@ -282,7 +325,8 @@ by design.
 - **Custom UI:** use the configuration setters, or read the overlay structure in
   `xebug_console.gd`.
 - **New SignalViz analysis:** extend `SignalSourceTools` / `SignalHealthAudit`;
-  the canvas consumes their dictionary shapes.
+  `SignalVizModel` normalizes their output and the canvas consumes the model.
+  See `docs/SIGNAL_VISUALIZER.md`.
 
 Do not introduce external dependencies or hardcode engine binaries. Keep the
 public result contract (`ok / command / message`) stable.

@@ -75,6 +75,11 @@ func _run_test_file(path: String) -> void:
 
 func _safe_call(callable: Callable, file_name: String, method_name: String) -> Dictionary:
 	var result: Variant = callable.call()
+	if result == null:
+		return {
+			"ok": false,
+			"message": "returned null (possible script error in %s.%s)" % [file_name, method_name]
+		}
 	if result is Dictionary:
 		if result.has("ok"):
 			return result

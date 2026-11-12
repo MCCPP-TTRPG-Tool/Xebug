@@ -16,9 +16,11 @@ extends XebugModule
 
 func _init() -> void:
 	module_name = "XebugSignalViz"
-	module_version = "0.1.0"
+	module_version = "1.0.0"
 	module_author = "HexKey Engine"
 	module_description = "Runtime signal introspection, live emission monitoring, and static signal audit."
+	_watch_controller = SignalWatchController.new()
+	_scan_cache = SignalScanCache.new()
 
 const SIGNAL_VIZ_LAYER_DEFAULT: int = 306
 
@@ -30,17 +32,13 @@ var _viz_panel: PanelContainer = null
 var _display_label: RichTextLabel = null
 var _viz_open: bool = false
 
-var _watched_signals: Dictionary = {}
-var _emission_log: Array[Dictionary] = []
-const MAX_LOG_ENTRIES: int = 200
+var _watch_controller: SignalWatchController = null
+var _scan_cache: SignalScanCache = null
 
-var _extractor: SignalSourceTools = null
-var _audit_cache: Dictionary = {}
-var _audit_cache_valid: bool = false
-
+var _graph_layer: CanvasLayer = null
+var _graph_panel: SignalVizPanel = null
 var _viz_canvas: SignalVizCanvas = null
-var _viz_canvas_layer: CanvasLayer = null
-var _canvas_open: bool = false
+var _graph_open: bool = false
 
 
 static var _instance_ref: Node = null
@@ -74,6 +72,10 @@ static func peek_instance() -> Node:
 
 func _ready() -> void:
 	_instance_ref = self
+	if _watch_controller != null:
+		_watch_controller.emission.connect(_on_watch_emission)
+		_watch_controller.watch_added.connect(_on_watch_changed)
+		_watch_controller.watch_removed.connect(_on_watch_changed)
 	super._ready()
 	_instantiation_in_progress = false
 
@@ -82,8 +84,31 @@ func _exit_tree() -> void:
 	if _instance_ref == self:
 		_instance_ref = null
 	_instantiation_in_progress = false
-	_unwatch_all()
+	if _watch_controller != null:
+		_watch_controller.stop()
 	super._exit_tree()
+
+
+func _on_watch_emission(key: String, count: int, args_text: String) -> void:
+	if _viz_open:
+		_render_display()
+	var console: XebugConsole = XebugConsole.peek_instance()
+	if console == null or not console.is_console_active():
+		return
+	var parts: PackedStringArray = key.split("::", false)
+	var node_path: String = parts[0] if not parts.is_empty() else "?"
+	var signal_name: String = parts[1] if parts.size() > 1 else "?"
+	var suffix: String = "" if args_text.is_empty() else " args=[%s]" % args_text
+	console.append_output_line(
+		"[color=cyan][signal][/color] %s emitted @ [color=white]%s[/color] (#%d)%s" % [
+			signal_name, node_path, count, suffix
+		]
+	)
+
+
+func _on_watch_changed(_key: String) -> void:
+	if _viz_open:
+		_render_display()
 
 
 func _register_commands() -> void:
@@ -123,6 +148,21 @@ func _register_commands() -> void:
 	register_command("signal.viz", Callable(self, "_cmd_viz"),
 		"Opens the zoomable signal visualization canvas.",
 		"signal.viz")
+	register_command("signal.viz.rescan", Callable(self, "_cmd_viz_rescan"),
+		"Invalidates the scan cache and rebuilds the signal graph.",
+		"signal.viz.rescan")
+	register_command("signal.viz.filter", Callable(self, "_cmd_viz_filter"),
+		"Spotlights signals/files matching a query. Use '*' to clear.",
+		"signal.viz.filter <query|*>")
+	register_command("signal.viz.focus", Callable(self, "_cmd_viz_focus"),
+		"Selects and centers a signal name or res:// file path.",
+		"signal.viz.focus <signal_name|res://path>")
+	register_command("signal.viz.reset", Callable(self, "_cmd_viz_reset"),
+		"Clears the graph filter and resets zoom and pan.",
+		"signal.viz.reset")
+	register_command("signal.viz.export", Callable(self, "_cmd_viz_export"),
+		"Exports the current signal graph snapshot as JSON.",
+		"signal.viz.export [user://path.json]")
 
 
 func _build_ui() -> void:
@@ -177,18 +217,26 @@ func _build_ui() -> void:
 	_display_label.bbcode_enabled = true
 	root_vbox.add_child(_display_label)
 
-	var canvas_layer: CanvasLayer = CanvasLayer.new()
-	canvas_layer.name = "XebugSignalVizCanvasLayer"
-	canvas_layer.layer = _viz_layer_value + 2
-	canvas_layer.hide()
-	add_child(canvas_layer)
-	_viz_canvas_layer = canvas_layer
+	var graph_layer: CanvasLayer = CanvasLayer.new()
+	graph_layer.name = "XebugSignalVizGraphLayer"
+	graph_layer.layer = _viz_layer_value + 2
+	graph_layer.hide()
+	add_child(graph_layer)
+	_graph_layer = graph_layer
 
-	_viz_canvas = SignalVizCanvas.new()
-	_viz_canvas.name = "SignalVizCanvas"
-	_viz_canvas.anchor_right = 1.0
-	_viz_canvas.anchor_bottom = 1.0
-	canvas_layer.add_child(_viz_canvas)
+	_graph_panel = SignalVizPanel.new()
+	_graph_panel.name = "SignalVizPanel"
+	_graph_panel.anchor_right = 1.0
+	_graph_panel.anchor_bottom = 1.0
+	_graph_panel.offset_left = 16.0
+	_graph_panel.offset_top = 16.0
+	_graph_panel.offset_right = -16.0
+	_graph_panel.offset_bottom = -16.0
+	graph_layer.add_child(_graph_panel)
+	_graph_panel.rescan_requested.connect(_on_graph_rescan_requested)
+	_graph_panel.file_activated.connect(_on_graph_file_activated)
+	_graph_panel.signal_activated.connect(_on_graph_signal_activated)
+	_viz_canvas = _graph_panel.canvas()
 
 
 # ── UI helpers ──────────────────────────────────────────────────────
@@ -196,25 +244,40 @@ func _build_ui() -> void:
 
 func _set_viz_open(value: bool) -> void:
 	_viz_open = value
-	_canvas_open = value
 	if _viz_layer != null:
 		_viz_layer.visible = _viz_open
-	if _viz_canvas_layer != null:
-		_viz_canvas_layer.visible = _canvas_open
 	if _viz_open:
 		_render_display()
+
+
+func _set_graph_open(value: bool) -> void:
+	_graph_open = value
+	if _graph_layer != null:
+		_graph_layer.visible = _graph_open
+	if _graph_open:
+		_refresh_graph(false)
+
+
+func _refresh_graph(force: bool) -> void:
+	if _graph_panel == null or _scan_cache == null:
+		return
+	var snapshot: Dictionary = _scan_cache.get_snapshot(force)
+	var model: SignalVizModel = snapshot.get("model") as SignalVizModel
+	if model != null:
+		_graph_panel.set_model(model)
 
 
 func _render_display() -> void:
 	if _display_label == null:
 		return
-	if _watched_signals.is_empty():
+	var watches: Dictionary = _watch_controller.watches() if _watch_controller != null else {}
+	if watches.is_empty():
 		_display_label.text = "[color=gray]No signals watched. Use [code]signal.watch[/code] to start monitoring.[/color]"
 		return
 	var lines: Array[String] = []
 	lines.append("[b]Watched Signals[/b]")
-	for watch_key: String in _watched_signals:
-		var watch: Dictionary = _watched_signals[watch_key]
+	for watch_key: String in watches:
+		var watch: Dictionary = watches[watch_key]
 		var count: int = int(watch.get("count", 0))
 		var node_path: String = String(watch.get("node_path", "?"))
 		var signal_name: String = String(watch.get("signal_name", "?"))
@@ -312,128 +375,15 @@ func _watch_key(node_path: String, signal_name: String) -> String:
 	return "%s::%s" % [node_path, signal_name]
 
 
-func _on_watched_emission(signal_name: String, node_path: String) -> void:
-	var key: String = _watch_key(node_path, signal_name)
-	var watch: Dictionary = _watched_signals.get(key, {})
-	if watch.is_empty():
-		return
-	watch["count"] = int(watch.get("count", 0)) + 1
-	_watched_signals[key] = watch
-	_log_emission(node_path, signal_name, watch["count"])
-	_render_display()
-
-
-func _log_emission(node_path: String, signal_name: String, count: int) -> void:
-	var entry: Dictionary = {
-		"node_path": node_path,
-		"signal_name": signal_name,
-		"count": count,
-		"timestamp": Time.get_time_string_from_system(),
-		"frame": Engine.get_process_frames()
-	}
-	_emission_log.append(entry)
-	if _emission_log.size() > MAX_LOG_ENTRIES:
-		_emission_log.remove_at(0)
-	var console: XebugConsole = XebugConsole.peek_instance()
-	if console != null and console.is_console_active():
-		console.append_output_line("[color=cyan][signal][/color] %s emitted @ [color=white]%s[/color] (#%d)" % [signal_name, node_path, count])
-
-
-func _watch_signal(node: Node, signal_name: String) -> bool:
-	var node_path: String = node.get_path() as String
-	var key: String = _watch_key(node_path, signal_name)
-	if _watched_signals.has(key):
-		return false
-
-	if not node.has_signal(signal_name):
-		return false
-
-	var sig: Signal = Signal(node, signal_name)
-	var err: int = sig.connect(_make_watch_callable(signal_name, node_path), CONNECT_REFERENCE_COUNTED)
-	if err != OK:
-		push_warning("XebugSignalViz: Failed to connect to %s::%s (err=%d)" % [node_path, signal_name, err])
-		return false
-
-	_watched_signals[key] = {
-		"node_path": node_path,
-		"signal_name": signal_name,
-		"node_ref": weakref(node),
-		"count": 0,
-		"last_args": ""
-	}
-	_render_display()
-	return true
-
-
-func _make_watch_callable(signal_name: String, node_path: String) -> Callable:
-	return func(
-		_arg1: Variant = null, _arg2: Variant = null, _arg3: Variant = null,
-		_arg4: Variant = null, _arg5: Variant = null
-	) -> void:
-		_on_watched_emission(signal_name, node_path)
-
-
 func _unwatch_signal(node_path: String, signal_name: String) -> bool:
-	var key: String = _watch_key(node_path, signal_name)
-	var watch: Dictionary = _watched_signals.get(key, {})
-	if watch.is_empty():
+	if _watch_controller == null:
 		return false
-	var node_ref: WeakRef = watch.get("node_ref") as WeakRef
-	if node_ref != null:
-		var node: Node = node_ref.get_ref() as Node
-		if node != null and node.has_signal(signal_name):
-			var sig: Signal = Signal(node, signal_name)
-			sig.disconnect(_make_watch_callable(signal_name, node_path))
-	_watched_signals.erase(key)
+	var removed: bool = _watch_controller.unwatch(node_path, signal_name)
 	_render_display()
-	return true
-
-
-func _unwatch_all() -> void:
-	for key: String in _watched_signals.keys():
-		var watch: Dictionary = _watched_signals[key]
-		var node_path: String = String(watch.get("node_path", ""))
-		var signal_name: String = String(watch.get("signal_name", ""))
-		_unwatch_signal(node_path, signal_name)
-	_watched_signals.clear()
-
-
-func _collect_watched_by_path(node_path: String) -> Array[String]:
-	var result: Array[String] = []
-	var prefix: String = "%s::" % node_path
-	for key: String in _watched_signals:
-		if key.begins_with(prefix):
-			result.append(key.trim_prefix(prefix))
-	return result
+	return removed
 
 
 # ── Scan helpers ────────────────────────────────────────────────────
-
-
-func _scan_node_signals(node: Node) -> Array[Dictionary]:
-	var result: Array[Dictionary] = []
-	var signal_list: Array[Dictionary] = node.get_signal_list()
-	for sig_def: Dictionary in signal_list:
-		var sig_name: String = String(sig_def.get("name", ""))
-		var conn_list: Array[Dictionary] = node.get_signal_connection_list(sig_name)
-		var inbound: Array[Dictionary] = node.get_incoming_connections()
-		result.append({
-			"name": sig_name,
-			"args": _format_signal_args(sig_def.get("args", [])),
-			"outgoing_count": conn_list.size(),
-			"outgoing": conn_list,
-			"incoming": _filter_incoming_for_signal(inbound, sig_name)
-		})
-	return result
-
-
-func _filter_incoming_for_signal(incoming: Array[Dictionary], signal_name: String) -> Array[Dictionary]:
-	var result: Array[Dictionary] = []
-	for conn: Dictionary in incoming:
-		var source_signal: String = String(conn.get("signal", ""))
-		if source_signal == signal_name:
-			result.append(conn)
-	return result
 
 
 func _scan_tree(node: Node, depth: int) -> Array[Dictionary]:
@@ -531,8 +481,9 @@ func _cmd_info(args: PackedStringArray) -> Dictionary:
 		console.append_output_line("    -> %s [%s]" % [_format_callable(cb), _format_connection_flags(flags)])
 
 	var watched_key: String = _watch_key(node_path, signal_name)
-	if _watched_signals.has(watched_key):
-		var count: int = int(_watched_signals[watched_key].get("count", 0))
+	var watches: Dictionary = _watch_controller.watches() if _watch_controller != null else {}
+	if watches.has(watched_key):
+		var count: int = int(watches[watched_key].get("count", 0))
 		console.append_output_line("  [b]Watched:[/b] yes (%d emissions)" % count)
 
 	return {"ok": true, "command": "signal.info", "message": "Signal info for %s on %s." % [signal_name, node_path]}
@@ -655,18 +606,20 @@ func _cmd_watch(args: PackedStringArray) -> Dictionary:
 	var signal_name: String = args[0]
 	var node: Node = _resolve_node(args, 1)
 	var node_path: String = node.get_path() as String
+	if _watch_controller == null:
+		return {"ok": false, "command": "signal.watch", "message": "Watch controller not initialized."}
 
-	if _watch_signal(node, signal_name):
+	var result: Dictionary = _watch_controller.watch(node, signal_name)
+	if bool(result.get("ok", false)):
 		_set_viz_open(true)
 		return {"ok": true, "command": "signal.watch", "message": "Watching %s on %s." % [signal_name, node_path]}
-	else:
-		var key: String = _watch_key(node_path, signal_name)
-		if _watched_signals.has(key):
-			return {"ok": true, "command": "signal.watch", "message": "Already watching %s on %s." % [signal_name, node_path]}
-		return {"ok": false, "command": "signal.watch", "message": "Signal '%s' not found on %s." % [signal_name, node_path]}
+	var message: String = String(result.get("message", ""))
+	if message.begins_with("Already watching"):
+		return {"ok": true, "command": "signal.watch", "message": "Already watching %s on %s." % [signal_name, node_path]}
+	return {"ok": false, "command": "signal.watch", "message": message}
 
 
-## Stops watching a signal. Use '*' to unwatch all.
+## Stops watching a signal. Use '*' to unwatch every signal on every node.
 func _cmd_unwatch(args: PackedStringArray) -> Dictionary:
 	if args.is_empty():
 		return {"ok": false, "command": "signal.unwatch", "message": "Usage: signal.unwatch <signal_name|*> [node_path]"}
@@ -675,12 +628,9 @@ func _cmd_unwatch(args: PackedStringArray) -> Dictionary:
 	var node_path: String = node.get_path() as String
 
 	if signal_name == "*":
-		var names: Array[String] = _collect_watched_by_path(node_path)
-		if names.is_empty():
-			return {"ok": true, "command": "signal.unwatch", "message": "No watched signals on %s." % node_path}
-		for name: String in names:
-			_unwatch_signal(node_path, name)
-		return {"ok": true, "command": "signal.unwatch", "message": "Unwatched %d signals on %s." % [names.size(), node_path]}
+		var removed: int = _watch_controller.unwatch_all() if _watch_controller != null else 0
+		_render_display()
+		return {"ok": true, "command": "signal.unwatch", "message": "Unwatched %d signals." % removed}
 
 	if _unwatch_signal(node_path, signal_name):
 		return {"ok": true, "command": "signal.unwatch", "message": "Unwatched %s on %s." % [signal_name, node_path]}
@@ -694,39 +644,27 @@ func _cmd_watching(_args: PackedStringArray) -> Dictionary:
 	if console == null:
 		return {"ok": false, "command": "signal.watching", "message": "Console not available."}
 
-	if _watched_signals.is_empty():
+	var watches: Dictionary = _watch_controller.watches() if _watch_controller != null else {}
+	if watches.is_empty():
 		console.append_output_line("No signals being watched.")
 		return {"ok": true, "command": "signal.watching", "message": "No signals watched."}
 
-	console.append_output_line("[b]Watched Signals[/b] (%d):" % _watched_signals.size())
-	for watch_key: String in _watched_signals:
-		var watch: Dictionary = _watched_signals[watch_key]
+	console.append_output_line("[b]Watched Signals[/b] (%d):" % watches.size())
+	for watch_key: String in watches:
+		var watch: Dictionary = watches[watch_key]
 		var count: int = int(watch.get("count", 0))
 		var np: String = String(watch.get("node_path", "?"))
 		var sn: String = String(watch.get("signal_name", "?"))
 		console.append_output_line("  [color=cyan]%s[/color] @ [color=white]%s[/color] [color=gray](%d emissions)[/color]" % [sn, np, count])
 
-	return {"ok": true, "command": "signal.watching", "message": "%d signals watched." % _watched_signals.size()}
+	return {"ok": true, "command": "signal.watching", "message": "%d signals watched." % watches.size()}
 
 
 # ── Static Audit Commands ───────────────────────────────────────────
 
 
-func _ensure_extractor() -> SignalSourceTools:
-	if _extractor == null:
-		_extractor = SignalSourceTools.new()
-	return _extractor
-
-
 func _get_cached_audit() -> Dictionary:
-	if _audit_cache_valid:
-		return _audit_cache
-	var ext: SignalSourceTools = _ensure_extractor()
-	var scan: Dictionary = ext.scan_project()
-	var auditor: SignalHealthAudit = SignalHealthAudit.new()
-	_audit_cache = auditor.audit(scan)
-	_audit_cache_valid = true
-	return _audit_cache
+	return _scan_cache.get_snapshot(false).get("report", {})
 
 
 ## Scans project files and reports signal audit results.
@@ -735,17 +673,15 @@ func _cmd_audit(args: PackedStringArray) -> Dictionary:
 	if console == null:
 		return {"ok": false, "command": "signal.audit", "message": "Console not available."}
 
-	var ext: SignalSourceTools = _ensure_extractor()
-	var scan: Dictionary
-	if args.is_empty():
-		scan = ext.scan_project()
-	else:
-		scan = ext.scan_directory(args[0], true)
+	var cache: SignalScanCache = _scan_cache
+	var temporary_cache: SignalScanCache = null
+	if not args.is_empty():
+		temporary_cache = SignalScanCache.new()
+		temporary_cache.set_scope(args[0])
+		cache = temporary_cache
 
-	var auditor: SignalHealthAudit = SignalHealthAudit.new()
-	var report: Dictionary = auditor.audit(scan)
-	_audit_cache = report
-	_audit_cache_valid = true
+	var snapshot: Dictionary = cache.get_snapshot(true)
+	var report: Dictionary = snapshot.get("report", {}) as Dictionary
 
 	var summary: Dictionary = report.get("summary", {})
 
@@ -842,8 +778,8 @@ func _cmd_verify(args: PackedStringArray) -> Dictionary:
 	if console == null:
 		return {"ok": false, "command": "signal.verify", "message": "Console not available."}
 
-	var ext: SignalSourceTools = _ensure_extractor()
-	var scan: Dictionary = ext.scan_project()
+	var snapshot: Dictionary = _scan_cache.get_snapshot(false)
+	var scan: Dictionary = snapshot.get("scan", {}) as Dictionary
 	var auditor: SignalHealthAudit = SignalHealthAudit.new()
 	var trace: Dictionary = auditor.trace_signal(signal_name, scan)
 
@@ -889,96 +825,138 @@ func _cmd_verify(args: PackedStringArray) -> Dictionary:
 		]}
 
 
-# ── Canvas View Command ──────────────────────────────────────────────
+# ── Canvas View Commands ────────────────────────────────────────────
 
 
-## Opens the zoomable signal visualization canvas with project tree overlay.
+## Toggles the zoomable signal visualization panel.
 func _cmd_viz(_args: PackedStringArray) -> Dictionary:
-	if _viz_canvas == null:
-		return {"ok": false, "command": "signal.viz", "message": "Canvas not initialized."}
+	if _graph_panel == null:
+		return {"ok": false, "command": "signal.viz", "message": "Signal graph panel not initialized."}
 
-	_set_viz_open(not _viz_open)
-
-	if _viz_open:
-		var scan: Dictionary = _get_cached_scan()
-		var tree: Dictionary = _build_filesystem_tree(scan)
-		_viz_canvas.set_tree_data(tree)
-		var audit: Dictionary = _get_cached_audit()
-		_viz_canvas.set_signal_data(audit, scan)
-
+	_set_graph_open(not _graph_open)
 	return {"ok": true, "command": "signal.viz",
-		"message": "Canvas %s." % ("opened" if _viz_open else "closed")}
+		"message": "Signal graph %s." % ("opened" if _graph_open else "closed")}
 
 
-func _get_cached_scan() -> Dictionary:
-	var ext: SignalSourceTools = _ensure_extractor()
-	return ext.scan_project()
+## Invalidates the cached scan and rebuilds the graph.
+func _cmd_viz_rescan(_args: PackedStringArray) -> Dictionary:
+	if _scan_cache == null:
+		return {"ok": false, "command": "signal.viz.rescan", "message": "Scan cache not initialized."}
+	_scan_cache.invalidate()
+	_refresh_graph(true)
+	if not _graph_open:
+		_set_graph_open(true)
+	var summary: Dictionary = _current_summary()
+	return {"ok": true, "command": "signal.viz.rescan",
+		"message": "Rescanned %d files, %d signals." % [
+			int(summary.get("files", 0)), int(summary.get("signals", 0))
+		]}
 
 
-func _build_filesystem_tree(scan: Dictionary) -> Dictionary:
-	var root: Dictionary = {
-		"name": "res://",
-		"path": "res://",
-		"is_dir": true,
-		"is_file": false,
-		"file_type": "",
-		"children": [],
-		"signal_count": 0,
-		"connection_count": 0
+## Sets the graph spotlight query. Use '*' to clear.
+func _cmd_viz_filter(args: PackedStringArray) -> Dictionary:
+	if _graph_panel == null:
+		return {"ok": false, "command": "signal.viz.filter", "message": "Signal graph panel not initialized."}
+	var query: String = " ".join(args).strip_edges()
+	var filter: SignalVizFilter = _graph_panel.filter()
+	if query == "*":
+		query = ""
+	filter.signal_query = query
+	filter.file_query = query
+	_graph_panel.set_filter(filter)
+	_set_graph_open(true)
+	_refresh_graph(false)
+	return {"ok": true, "command": "signal.viz.filter",
+		"message": "Filter %s." % ("cleared" if query.is_empty() else "set to '%s'" % query)}
+
+
+## Selects and centers a signal name or a res:// path.
+func _cmd_viz_focus(args: PackedStringArray) -> Dictionary:
+	if args.is_empty():
+		return {"ok": false, "command": "signal.viz.focus", "message": "Usage: signal.viz.focus <signal_name|res://path>"}
+	if _graph_panel == null:
+		return {"ok": false, "command": "signal.viz.focus", "message": "Signal graph panel not initialized."}
+	_set_graph_open(true)
+	_refresh_graph(false)
+	var target: String = args[0]
+	var kind: String = "row" if target.begins_with("res://") else "hub"
+	_graph_panel.focus_on(kind, target)
+	return {"ok": true, "command": "signal.viz.focus",
+		"message": "Focused %s %s." % [kind, target]}
+
+
+## Clears the graph filter and resets zoom/pan.
+func _cmd_viz_reset(_args: PackedStringArray) -> Dictionary:
+	if _graph_panel == null:
+		return {"ok": false, "command": "signal.viz.reset", "message": "Signal graph panel not initialized."}
+	_graph_panel.set_filter(SignalVizFilter.new())
+	var canvas: SignalVizCanvas = _graph_panel.canvas()
+	if canvas != null:
+		canvas.reset_view()
+	return {"ok": true, "command": "signal.viz.reset", "message": "Signal graph view reset."}
+
+
+## Exports the current graph snapshot as JSON.
+func _cmd_viz_export(args: PackedStringArray) -> Dictionary:
+	var path: String = "user://xebug_signal_viz.json"
+	if not args.is_empty() and not args[0].strip_edges().is_empty():
+		path = args[0].strip_edges()
+	var snapshot: Dictionary = _scan_cache.get_snapshot(false)
+	var model: SignalVizModel = snapshot.get("model") as SignalVizModel
+	if model == null:
+		return {"ok": false, "command": "signal.viz.export", "message": "No snapshot to export."}
+	var payload: Dictionary = {
+		"version": 1,
+		"stamp": String(snapshot.get("stamp", "")),
+		"summary": model.summary(),
+		"files": model.files(),
+		"signals": model.signals(),
+		"edges": model.edges()
 	}
-
-	var path_to_node: Dictionary = {"res://": root}
-
-	for file_scan: Dictionary in scan.get("files", []):
-		var file_path: String = String(file_scan.get("path", ""))
-		if file_path.is_empty():
-			continue
-		var rel: String = file_path.trim_prefix("res://")
-
-		var decl_count: int = file_scan.get("declared", []).size()
-		var conn_count: int = file_scan.get("connections", []).size()
-		var file_type: String = String(file_scan.get("type", ""))
-
-		_ensure_path(root, path_to_node, rel, decl_count, conn_count, file_type)
-
-	return root
+	var file: FileAccess = FileAccess.open(path, FileAccess.WRITE)
+	if file == null:
+		return {"ok": false, "command": "signal.viz.export",
+			"message": "Cannot write %s (err=%d)." % [path, FileAccess.get_open_error()]}
+	file.store_string(JSON.stringify(payload, "\t", false, true))
+	file.flush()
+	file.close()
+	return {"ok": true, "command": "signal.viz.export",
+		"message": "Exported signal graph to %s." % path}
 
 
-func _ensure_path(root: Dictionary, cache: Dictionary, rel_path: String, sig_count: int, conn_count: int, file_type: String) -> void:
-	var parts: PackedStringArray = rel_path.split("/", false)
-	var current: Dictionary = root
-	var built_path: String = "res://"
+func _current_summary() -> Dictionary:
+	if _scan_cache == null:
+		return {}
+	var model: SignalVizModel = _scan_cache.get_snapshot(false).get("model") as SignalVizModel
+	if model == null:
+		return {}
+	return model.summary()
 
-	for i: int in range(parts.size()):
-		var part: String = parts[i]
-		built_path = "%s%s%s" % [built_path, "" if built_path.ends_with("/") else "/", part]
-		var is_last: bool = i == parts.size() - 1
 
-		if is_last:
-			var file_node: Dictionary = {
-				"name": part,
-				"path": built_path,
-				"is_dir": false,
-				"is_file": true,
-				"file_type": file_type,
-				"children": [],
-				"signal_count": sig_count,
-				"connection_count": conn_count
-			}
-			current["children"].append(file_node)
-			cache[built_path] = file_node
-		else:
-			if not cache.has(built_path):
-				var dir_node: Dictionary = {
-					"name": part,
-					"path": built_path,
-					"is_dir": true,
-					"is_file": false,
-					"file_type": "",
-					"children": [],
-					"signal_count": 0,
-					"connection_count": 0
-				}
-				current["children"].append(dir_node)
-				cache[built_path] = dir_node
-			current = cache[built_path]
+func _on_graph_rescan_requested() -> void:
+	_cmd_viz_rescan(PackedStringArray())
+
+
+func _on_graph_file_activated(path: String) -> void:
+	var console: XebugConsole = XebugConsole.peek_instance()
+	if console == null:
+		return
+	var snapshot: Dictionary = _scan_cache.get_snapshot(false)
+	var model: SignalVizModel = snapshot.get("model") as SignalVizModel
+	if model == null:
+		return
+	var entry: Dictionary = model.find_file(path)
+	console.append_output_line("[b]Signal file:[/b] [color=cyan]%s[/color]" % path)
+	console.append_output_line("  Declarations: %d | Connections: %d | Emits: %d" % [
+		(entry.get("declared", []) as Array).size(),
+		(entry.get("connections", []) as Array).size(),
+		(entry.get("emits", []) as Array).size()
+	])
+	for declaration: Dictionary in entry.get("declared", []):
+		console.append_output_line("  [color=gray]%s:%d[/color] signal %s" % [
+			path, int(declaration.get("line", 0)), String(declaration.get("name", ""))
+		])
+
+
+func _on_graph_signal_activated(signal_name: String) -> void:
+	_cmd_verify(PackedStringArray([signal_name]))

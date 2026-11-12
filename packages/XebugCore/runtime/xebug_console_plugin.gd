@@ -50,10 +50,11 @@ var _loc_config: Dictionary = {
 	"file_extensions": PackedStringArray(["gd"]),
 }
 
-## SignalViz editor dock and canvas.
+## SignalViz editor dock, shared panel, and scan cache.
 var _signal_viz_dock: EditorDock = null
 var _signal_viz_canvas: Control = null
-var _signal_viz_dock_visible: bool = false
+var _signal_viz_panel: SignalVizPanel = null
+var _signal_viz_cache: SignalScanCache = null
 
 ## Debug workspace dock and shared context.
 var _debug_workspace_dock: EditorDock = null
@@ -106,6 +107,8 @@ func _exit_tree() -> void:
 		_signal_viz_dock.queue_free()
 		_signal_viz_dock = null
 		_signal_viz_canvas = null
+		_signal_viz_panel = null
+		_signal_viz_cache = null
 	if _debug_workspace_dock != null:
 		remove_dock(_debug_workspace_dock)
 		_debug_workspace_dock.queue_free()
@@ -571,12 +574,15 @@ func _on_file_extensions_saved(text_edit: TextEdit, dialog: AcceptDialog) -> voi
 
 
 func _create_signal_viz_dock() -> void:
-	_signal_viz_canvas = _build_signal_viz_panel()
+	_signal_viz_cache = SignalScanCache.new()
+	_signal_viz_panel = _build_signal_viz_panel()
+	_signal_viz_canvas = _signal_viz_panel.canvas() if _signal_viz_panel != null else null
 
 	_signal_viz_dock = EditorDock.new()
 	_signal_viz_dock.title = "Signal Visualizer"
 	_signal_viz_dock.default_slot = EditorDock.DOCK_SLOT_BOTTOM
-	_signal_viz_dock.add_child(_signal_viz_canvas)
+	if _signal_viz_panel != null:
+		_signal_viz_dock.add_child(_signal_viz_panel)
 	add_dock(_signal_viz_dock)
 	_signal_viz_dock.visible = false
 
@@ -585,7 +591,7 @@ func _open_signal_viz_dock() -> void:
 	if _signal_viz_dock == null:
 		return
 	_signal_viz_dock.visible = true
-	_refresh_signal_viz()
+	_refresh_signal_viz(true)
 
 
 # ── Debug Workspace Dock ──────────────────────────────────────────
@@ -634,85 +640,39 @@ func _create_debug_workspace_dock() -> void:
 	_debug_workspace_dock.visible = false
 
 
-func _build_signal_viz_panel() -> Control:
-	var canvas: Control = SignalVizCanvas.new()
-	canvas.name = "SignalVizCanvas"
-	canvas.anchor_right = 1.0
-	canvas.anchor_bottom = 1.0
+func _build_signal_viz_panel() -> SignalVizPanel:
+	var panel: SignalVizPanel = SignalVizPanel.new()
+	panel.name = "SignalVizPanel"
+	panel.rescan_requested.connect(_on_signal_viz_rescan)
+	panel.file_activated.connect(_open_signal_file)
+	return panel
 
-	return canvas
+
+func _on_signal_viz_rescan() -> void:
+	_refresh_signal_viz(true)
 
 
-func _refresh_signal_viz() -> void:
-	if _signal_viz_canvas == null:
+func _refresh_signal_viz(force: bool = false) -> void:
+	if _signal_viz_panel == null or _signal_viz_cache == null:
 		return
-	if not _signal_viz_canvas.has_method("set_tree_data"):
+	var snapshot: Dictionary = _signal_viz_cache.get_snapshot(force)
+	var model: SignalVizModel = snapshot.get("model") as SignalVizModel
+	if model != null:
+		_signal_viz_panel.set_model(model)
+
+
+func _open_signal_file(path: String) -> void:
+	if path.is_empty():
 		return
-
-	var tools: SignalSourceTools = SignalSourceTools.new()
-	var scan: Dictionary = tools.scan_project()
-	var tree: Dictionary = _build_tree_from_scan(scan, tools)
-	var auditor: SignalHealthAudit = SignalHealthAudit.new()
-	var audit_report: Dictionary = auditor.audit(scan)
-
-	_signal_viz_canvas.call("set_tree_data", tree)
-	_signal_viz_canvas.call("set_signal_data", audit_report, scan)
-
-
-func _build_tree_from_scan(scan: Dictionary, _tools: RefCounted) -> Dictionary:
-	var root: Dictionary = {
-		"name": "res://",
-		"path": "res://",
-		"is_dir": true,
-		"is_file": false,
-		"file_type": "",
-		"children": [],
-		"signal_count": 0,
-		"connection_count": 0
-	}
-
-	var cache: Dictionary = {"res://": root}
-
-	for file_scan: Dictionary in scan.get("files", []):
-		var file_path: String = String(file_scan.get("path", ""))
-		if file_path.is_empty():
-			continue
-		var rel: String = file_path.trim_prefix("res://")
-		var parts: PackedStringArray = rel.split("/", false)
-		var current: Dictionary = root
-		var built: String = "res://"
-
-		for i: int in range(parts.size()):
-			var part: String = parts[i]
-			built = "%s%s%s" % [built, "" if built.ends_with("/") else "/", part]
-			var is_last: bool = i == parts.size() - 1
-
-			if is_last:
-				var node: Dictionary = {
-					"name": part,
-					"path": built,
-					"is_dir": false,
-					"is_file": true,
-					"file_type": String(file_scan.get("type", "")),
-					"children": [],
-					"signal_count": file_scan.get("declared", []).size(),
-					"connection_count": file_scan.get("connections", []).size()
-				}
-				current["children"].append(node)
-			else:
-				if not cache.has(built):
-					var dir_node: Dictionary = {
-						"name": part,
-						"path": built,
-						"is_dir": true,
-						"is_file": false,
-						"file_type": "",
-						"children": [],
-						"signal_count": 0,
-						"connection_count": 0
-					}
-					current["children"].append(dir_node)
-					cache[built] = dir_node
-				current = cache[built]
-
-	return root
+	var line: int = 1
+	if _signal_viz_cache != null:
+		var model: SignalVizModel = _signal_viz_cache.get_snapshot(false).get("model") as SignalVizModel
+		if model != null:
+			var entry: Dictionary = model.find_file(path)
+			var declarations: Array = entry.get("declared", [])
+			if not declarations.is_empty():
+				line = int((declarations[0] as Dictionary).get("line", 1))
+	var script: Script = load(path) as Script
+	if script == null:
+		return
+	EditorInterface.edit_script(script, line, 0, true)
