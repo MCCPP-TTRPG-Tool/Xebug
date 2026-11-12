@@ -17,3 +17,6 @@ Thumbs.db
 
 # Assembled release artifacts
 dist/
+
+# Stable materialized addon paths (run tools/materialize_addons.sh)
+addons/

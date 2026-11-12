@@ -1,0 +1,26 @@
+{
+  "standard": "dreamengine.plugin/1",
+  "id": "xebug_dream",
+  "name": "XebugDream",
+  "version": "0.1.0-alpha",
+  "kind": "plugin",
+  "description": "DreamEngine-aware debug and observability adapter for Xebug.",
+  "author": "XenoLoaf",
+  "license": "MIT",
+  "engine": {"min": "4.7.2", "fork": "dreamengine"},
+  "discovery": {
+    "category": "Tools",
+    "tags": ["debug", "xebug", "dreamengine", "observability"],
+    "default_selected": false
+  },
+  "capabilities": {"provides": [], "requires": []},
+  "dependencies": {},
+  "distribution": {
+    "variants": ["dreamengine"],
+    "requires_addons": ["xebug_command_console", "dream_engine", "autoloadmanager"],
+    "adapter_for": "xebug_command_console"
+  },
+  "entry": {
+    "editor": "res://addons/xebug_dream/xebug_dream_plugin.gd"
+  }
+}

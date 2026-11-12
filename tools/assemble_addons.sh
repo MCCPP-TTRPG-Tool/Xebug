@@ -120,6 +120,7 @@ assemble_standalone() {
 	copy_core "$dest"
 	copy_textkit "$dest/text_kit" "standalone" "res://addons/xebug_command_console/text_kit/"
 	cp "$SHELL/plugin.cfg" "$dest/plugin.cfg"
+	cp "$SHELL/dream.plugin.json" "$dest/dream.plugin.json"
 	cp "$SHELL/README.md" "$dest/README.md"
 	cp "$SHELL/COMMAND_AUTHORING.md" "$dest/COMMAND_AUTHORING.md"
 	cp "$ROOT/LICENSE" "$dest/LICENSE"
