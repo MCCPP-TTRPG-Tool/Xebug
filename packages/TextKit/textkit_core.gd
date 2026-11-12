@@ -27,6 +27,8 @@ static func has_feature(feature: StringName) -> bool:
 		return true
 	if feature == &"text_map":
 		return true
+	if feature == &"input_filter":
+		return true
 	if feature == &"library":
 		return true
 	if feature == &"library.array":

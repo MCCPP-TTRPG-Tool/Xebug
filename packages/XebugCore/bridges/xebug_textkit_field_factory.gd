@@ -67,6 +67,7 @@ static func create_expression_field(
 
 	var field: TextKitLineField = TextKitLineField.new(descriptor)
 	field.placeholder_text = placeholder
+	XebugTextKitInputFilter.attach_expression(field)
 	return field
 
 
