@@ -15,6 +15,13 @@
 ## operation (a single undo action), restore the caret, and refuse to run while an
 ## IME composition is active so they never fight the platform input method.
 ##
+## Native preference: when the running Godot build exposes [code]set_input_filter[/code]
+## on a [TextEdit]/[CodeEdit]/[LineEdit], [method attach_native] installs this same
+## [method filter] as a preventive hook. The hook runs inside the control's
+## insert/paste/IME commit path before text is committed; the GDScript reactive
+## [method apply_result] path is the fallback for stock builds. The policy stays
+## canonical here; the native hook is a mirror, never a second algorithm.
+##
 ## Undo grouping limit: the control schedules its user `text_changed` late, so the
 ## corrective edit runs after the user's edit action has been formed and cannot be
 ## merged into it in GDScript (proven: [method TextEdit.start_action] over-groups
@@ -268,6 +275,50 @@ static func apply_result(control: Object, original_text: String, result: Diction
 	if editor == null:
 		return false
 	return _apply_editor_text(editor, original_text, filtered, caret)
+
+
+## Returns true when [param control] exposes the native preventive input hook.
+##
+## The probe is a duck-typed [method Object.has_method] check, so the same
+## GDScript fallback runs on a stock Godot build. A [TextKitField] is probed
+## through its inner editor.
+static func has_native_hook(control: Object) -> bool:
+	return _native_target(control) != null
+
+
+## Attaches this policy to [param control]'s native preventive input hook.
+##
+## The native hook calls [method filter] inside the control's insert/paste/IME
+## commit path, so a rejected code point never becomes text and never creates a
+## corrective undo action. Returns true when the hook was installed. The policy
+## remains GDScript-canonical; the native hook only mirrors it. A host that gets
+## true should not also run the reactive [method apply_result] path on the same
+## control.
+func attach_native(control: Object) -> bool:
+	var target: Object = _native_target(control)
+	if target == null:
+		return false
+	target.call("set_input_filter", Callable(self, "filter"))
+	return true
+
+
+## Removes this policy from [param control]'s native preventive input hook.
+func detach_native(control: Object) -> void:
+	var target: Object = _native_target(control)
+	if target != null and target.has_method("clear_input_filter"):
+		target.call("clear_input_filter")
+
+
+## Returns the control or inner editor that owns the native input hook, or null.
+static func _native_target(control: Object) -> Object:
+	if control == null:
+		return null
+	if control.has_method("set_input_filter"):
+		return control
+	var editor: TextEdit = _resolve_editor(control)
+	if editor != null and editor.has_method("set_input_filter"):
+		return editor
+	return null
 
 
 ## Returns the [TextEdit]/[CodeEdit] behind [param control], or null.

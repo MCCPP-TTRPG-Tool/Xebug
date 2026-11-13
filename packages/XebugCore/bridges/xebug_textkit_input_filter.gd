@@ -51,6 +51,7 @@ static func attach_expression(field: TextKitField) -> XebugTextKitInputFilter:
 var _filter: TextKitInputFilter = null
 var _field: TextKitField = null
 var _applying: bool = false
+var _native_filter_attached: bool = false
 
 
 ## Creates a guard over [param filter], or the expression policy when null.
@@ -66,10 +67,15 @@ func attach(field: TextKitField) -> void:
 	_field = field
 	if not field.text_changed.is_connected(_on_text_changed):
 		field.text_changed.connect(_on_text_changed)
+	# Prefer the native preventive hook when the running build exposes it.
+	_native_filter_attached = _filter.attach_native(field)
 
 
 ## Detaches the guard from its field.
 func detach() -> void:
+	if _native_filter_attached and _field != null and is_instance_valid(_field):
+		_filter.detach_native(_field)
+	_native_filter_attached = false
 	if _field != null and is_instance_valid(_field):
 		if _field.text_changed.is_connected(_on_text_changed):
 			_field.text_changed.disconnect(_on_text_changed)
@@ -84,6 +90,8 @@ func get_filter() -> TextKitInputFilter:
 ## Applies the policy to one user edit and refreshes tokens on a correction.
 func _on_text_changed(new_text: String) -> void:
 	if _applying or _field == null or not is_instance_valid(_field):
+		return
+	if _native_filter_attached:
 		return
 	if TextKitInputFilter.is_composition_active(_field):
 		return
