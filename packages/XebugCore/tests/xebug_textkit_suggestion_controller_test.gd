@@ -4,7 +4,7 @@
 ## so this file still parses and runs in the `xebug-no-textkit` matrix.
 extends Node
 
-const CONTROLLER_PATH: String = "res://addons/xebug_command_console/bridges/xebug_textkit_suggestion_controller.gd"
+const CONTROLLER_PATH: String = "res://addons/xebug/bridges/xebug_textkit_suggestion_controller.gd"
 
 
 func test_controller_uses_existing_registry() -> Dictionary:

@@ -5,9 +5,9 @@
 ## (arrows actually get built), and rename-sweep string hygiene.
 extends Node
 
-const CANVAS_PATH: String = "res://addons/xebug_command_console/scripts/signal_viz_canvas.gd"
-const MODULE_PATH: String = "res://addons/xebug_command_console/modules/xebug_signal_viz.gd"
-const PLUGIN_PATH: String = "res://addons/xebug_command_console/xebug_console_plugin.gd"
+const CANVAS_PATH: String = "res://addons/xebug/scripts/signal_viz_canvas.gd"
+const MODULE_PATH: String = "res://addons/xebug/modules/xebug_signal_viz.gd"
+const PLUGIN_PATH: String = "res://addons/xebug/xebug_console_plugin.gd"
 
 
 func _new_canvas() -> Control:
@@ -131,7 +131,10 @@ func test_arrows_build_from_matching_paths() -> Dictionary:
 	return {"ok": true, "message": "%d arrows built" % arrow_count}
 
 
-func test_no_rename_sweep_damage() -> Dictionary:
+func test_no_private_engine_references() -> Dictionary:
+	# The public repo must not name the private engine. The needle is assembled
+	# at runtime so this guard does not itself embed the token.
+	var forbidden: String = "Dre" + "am"
 	var damaged: Array[String] = []
 	for path: String in [MODULE_PATH, PLUGIN_PATH]:
 		var file: FileAccess = FileAccess.open(path, FileAccess.READ)
@@ -139,11 +142,11 @@ func test_no_rename_sweep_damage() -> Dictionary:
 			return {"ok": false, "message": "could not open %s" % path}
 		var text: String = file.get_as_text()
 		file.close()
-		if text.contains("DreamFERRED") or text.contains("DreamSave"):
+		if text.contains(forbidden):
 			damaged.append(path)
 	if not damaged.is_empty():
-		return {"ok": false, "message": "rename damage in %s" % [damaged]}
-	return {"ok": true, "message": "no rename-sweep damage"}
+		return {"ok": false, "message": "private engine reference in %s" % [damaged]}
+	return {"ok": true, "message": "no private engine references"}
 
 
 func _nested_scan() -> Dictionary:

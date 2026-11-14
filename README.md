@@ -1,6 +1,6 @@
 # Xebug v1.1.0
 
-A standalone, zero-dependency Godot 4 runtime debug console with an in-game overlay UI, a built-in companion tool suite, and an optional LSP/Debug protocol addon for in-editor code intelligence and debugging.
+A zero-dependency Godot 4 runtime debug console with an in-game overlay UI, a built-in companion tool suite, and an optional LSP/Debug addon for in-editor code intelligence and debugging.
 
 ```
 XebugConsole.instance()   # That's it. No autoload. No project settings.
@@ -13,41 +13,40 @@ XebugConsole.instance()   # That's it. No autoload. No project settings.
 | Package | Path | Purpose |
 |---------|------|---------|
 | **XebugCore** | `packages/XebugCore/` | Shared runtime, debug models, UI, and tests (canonical source) |
-| **Xebug** | `packages/Xebug/` | Standalone product shell; assembled with XebugCore |
-| **XebugDream** | `packages/XebugDream/` | DreamEngine-aware adapter/product shell |
-| **XebugLSP** | `packages/XebugLSP/` | *(optional, alpha)* Editor plugin — LSP client, debug client, 4 dockable panels, Xebug console bridge, code metrics engine |
+| **Xebug** | `packages/Xebug/` | Product shell; assembled with XebugCore into the `xebug` addon |
+| **TextKit** | `packages/TextKit/` | Reusable token-aware text fields used by the console and debug fields |
+| **XebugLSP** | `packages/XebugLSP/` | *(optional, alpha)* Editor plugin: LSP client, debug client, 4 dockable panels, Xebug console bridge, code metrics engine |
 
-Both are standalone and zero-dependency.  XebugLSP integrates with Xebug automatically if both are enabled.
+The runtime packages are self-contained and zero-dependency. XebugLSP integrates with Xebug automatically if both are enabled.
 
-> **XebugLSP is in early alpha.**  The foundational protocol, transport, and client layers are implemented and compile-clean, but the UX panels and bridge module have not yet been validated end-to-end in real workflows.  It is included for preview and experimentation.
+> **XebugLSP is in early alpha.** The foundational protocol, transport, and client layers are implemented and compile-clean, but the UX panels and bridge module have not yet been validated end-to-end in real workflows. It is included for preview and experimentation.
 
 ---
 
 ## Features
 
-- **Lazy singleton** — call `XebugConsole.instance()` from anywhere; no autoload configuration
-- **In-game overlay** — draggable, resizable, minimizable console panel with BBCode output
-- **7 built-in commands** — `help`, `commands`, `inspect`, `history.clear`, `search`, `search.clear`, `providers`
-- **Debug workspace** — shared overlay/editor dock with live breakpoints, watches, session state, and a command palette (`dbg.ui`, `dbg.palette`)
-- **Editor bridge** — remote console requests/responses and events over Godot's debug protocol (`xebug:` capture), plus editor-side Continue/Step Over/Step In/Step Out/Pause controls and built-in breakpoint mirroring
-- **DreamEngine pause pump** — `modules/dream_debug` keeps the in-game overlay interactive while paused, enabling overlay-driven Continue/Step when the debugger is attached
-- **Native breakpoint enrichment** — conditional breakpoints, hit counts, logpoints, and run-to-line evaluated inside the GDScript VM
-- **Paused-frame inspection** — call stack, locals, members, globals, and in-frame evaluation (`debug.stack/locals/members/globals/eval_frame`)
-- **Native line watchpoints** — watch expressions evaluated each line with change events and optional break (`debug.watch.*`)
-- **8 companion tools** — inspector, profiler, script analyzer, logger, input monitor, network monitor, signal visualizer, debug tooling
-- **Signal Visualizer v1.1** — project-wide static signal workbench shared by the editor dock and runtime overlay: a divided workspace with a three-column filesystem tree, a state-grouped signal board (broken/orphaned/healthy), and a Graph tab with the v1.0 world-space canvas; search spotlight, category filters, cross-pane selection sync, and `signal.viz.*` commands
-- **274 tests** across 30 test suites (standalone, adapter-absent, bundle-import, and dream-present verified with the committed matrix script)
-- **Zero dependencies** — pure GDScript, no C#, no GDExtension
+- **Lazy singleton**: call `XebugConsole.instance()` from anywhere; no autoload configuration
+- **In-game overlay**: draggable, resizable, minimizable console panel with BBCode output
+- **8 built-in commands**: `help`, `commands`, `inspect`, `history.clear`, `search`, `search.clear`, `modules`, `providers`
+- **Debug workspace**: shared overlay/editor dock with live breakpoints, watches, session state, and a command palette (`dbg.ui`, `dbg.palette`)
+- **Editor bridge**: remote console requests/responses and events over Godot's debug protocol (`xebug:` capture), plus editor-side Continue/Step Over/Step In/Step Out/Pause controls and built-in breakpoint mirroring
+- **Native breakpoint enrichment**: conditional breakpoints, hit counts, logpoints, and run-to-line evaluated inside the GDScript VM
+- **Paused-frame inspection**: call stack, locals, members, globals, and in-frame evaluation (`debug.stack/locals/members/globals/eval_frame`)
+- **Native line watchpoints**: watch expressions evaluated each line with change events and optional break (`debug.watch.*`)
+- **8 companion tools**: inspector, profiler, script analyzer, logger, input monitor, network monitor, signal visualizer, debug tooling
+- **Signal Visualizer v1.1**: project-wide static signal workbench shared by the editor dock and runtime overlay: a divided workspace with a three-column filesystem tree, a state-grouped signal board (broken/orphaned/healthy), and a Graph tab with the v1.0 world-space canvas; search spotlight, category filters, cross-pane selection sync, and `signal.viz.*` commands
+- **300 tests** across 36 test suites (verified with the committed matrix script)
+- **Zero dependencies**: pure GDScript, no C#, no GDExtension
 
-### XebugLSP Addon *(new in v1.1.0 — alpha)*
+### XebugLSP Addon *(new in v1.1.0, alpha)*
 
-> **Status: Early alpha.** Package compiles clean and the protocol/client layers function, but the UX panels and bridge have not been validated end-to-end. Included for preview — expect rough edges.
+> **Status: Early alpha.** The package compiles clean and the protocol/client layers function, but the UX panels and bridge have not been validated end-to-end. Included for preview; expect rough edges.
 
-- **LSP Client** (port 6005) — hover, go-to-definition, references, document symbols, completion, formatting, rename, signature help
-- **Debug Client** (port 6006) — breakpoints, call stack, variable inspector, step controls, output capture
-- **4 Dockable Panels** — Symbol Browser, Diagnostics, Breakpoints, Debugger
-- **13 Console Commands** — `lsp.symbols`, `lsp.references`, `lsp.diagnostics`, `debug.stack`, `debug.variable`, `metrics.project`, and more
-- **Code Metrics Engine** — symbol counts, diagnostic density, unused symbol detection, project aggregation
+- **LSP Client** (port 6005): hover, go-to-definition, references, document symbols, completion, formatting, rename, signature help
+- **Debug Client** (port 6006): breakpoints, call stack, variable inspector, step controls, output capture
+- **4 Dockable Panels**: Symbol Browser, Diagnostics, Breakpoints, Debugger
+- **14 Console Commands**: `lsp.symbols`, `lsp.references`, `lsp.diagnostics`, `debug.stack`, `debug.variable`, `metrics.project`, and more
+- **Code Metrics Engine**: symbol counts, diagnostic density, unused symbol detection, project aggregation
 
 ---
 
@@ -55,26 +54,12 @@ Both are standalone and zero-dependency.  XebugLSP integrates with Xebug automat
 
 ### Xebug (required)
 
-1. Build the standalone artifact: `tools/assemble_addons.sh standalone`.
-2. Copy `dist/xebug-standalone/addons/xebug_command_console/` into your project's `addons/xebug_command_console/`.
+1. Build the release artifact: `tools/assemble_addons.sh xebug`.
+2. Copy `dist/xebug/addons/xebug/` into your project's `addons/xebug/`.
 3. Enable the plugin in **Project → Project Settings → Plugins**.
 4. Open the console with the `` ` `` key (backtick), or call `XebugConsole.instance()`.
 
 The editor plugin auto-registers the `DEBUG_CONSOLE` input action on first enable.
-
-### XebugDream (DreamEngine, optional)
-
-- **Capability-probed `dream.*` namespace** — registers only when the DreamEngine singleton is present
-- **Read-only engine observability** — flags, event bus, save slots/timeline/replay, ECS worlds/entities/components, telemetry
-- **Watch sources** — ECS component/field observer, event-bus tap, non-draining telemetry samples
-- **Native probe** — ObjectDB counts, live object listing, and memory counters via `DreamDebugServer` (`dream.probe.*`)
-- **Stock-Godot safe** — duck-typed adapters parse and import without DreamEngine
-
-1. Build the adapter: `tools/assemble_addons.sh dream-adapter` (or `dream-bundle` for a self-contained install).
-2. Copy `dist/xebug-dream-adapter/addons/xebug_dream/` into your project's `addons/xebug_dream/` (composed install; requires the standalone Xebug addon).
-3. Enable the plugin in **Project → Project Settings → Plugins**.
-
-Never install two XebugCore copies in one project.
 
 ### XebugLSP (optional)
 
@@ -88,7 +73,7 @@ Never install two XebugCore copies in one project.
 ## Quick Start
 
 ```gdscript
-# Get the console — creates it if it doesn't exist yet
+# Get the console: creates it if it doesn't exist yet
 var console: XebugConsole = XebugConsole.instance()
 
 # Register a command from your game
@@ -119,7 +104,7 @@ All tools initialize lazily on first use. No setup required.
 
 | Tool | File | Commands |
 |------|------|----------|
-| **Inspector** | `xebug_inspector.gd` | `inspect.scene`, `inspect.path`, `inspect.property` |
+| **Inspector** | `xebug_inspector.gd` | `inspect.scene`, `inspect.path`, `inspect.property`, `inspect.set`, `inspect.undo` |
 | **Profiler** | `xebug_profiler.gd` | `profiler.toggle`, `profiler.snapshot`, `profiler.mode`, `profiler.threshold` |
 | **Script Analyzer** | `xebug_script_analyzer.gd` | `script.info`, `script.list_funcs`, `script.list_signals`, `script.list_vars`, `script.hierarchy`, `script.clear_cache` |
 | **Logger** | `xebug_logger.gd` | `logger.toggle`, `logger.level`, `logger.clear`, `logger.snapshot`, `logger.add`, `logger.search` |
@@ -132,15 +117,15 @@ All tools initialize lazily on first use. No setup required.
 
 ## Docs
 
-- `packages/Xebug/COMMAND_AUTHORING.md` — writing and registering commands
-- `packages/Xebug/modules/README.md` — creating companion modules
-- `docs/ARCHITECTURE.md` — package layout and internals
-- `docs/SIGNAL_VISUALIZER.md` — Signal Visualizer user and maintenance guide
-- `docs/DEBUGGING.md` — debugger workflow, tiers, safety, and budgets
-- `docs/RELEASE_NOTES.md` — debug tooling release notes
+- `packages/Xebug/COMMAND_AUTHORING.md`: writing and registering commands
+- `packages/XebugCore/modules/README.md`: creating companion modules
+- `docs/ARCHITECTURE.md`: package layout and internals
+- `docs/SIGNAL_VISUALIZER.md`: Signal Visualizer user and maintenance guide
+- `docs/DEBUGGING.md`: debugger workflow, tiers, safety, and budgets
+- `docs/RELEASE_NOTES.md`: debug tooling release notes
 
 ---
 
 ## License
 
-MIT — see `LICENSE`.
+MIT: see `LICENSE`.

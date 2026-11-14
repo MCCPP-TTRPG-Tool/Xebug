@@ -1,4 +1,4 @@
-# Xebug — Architecture
+# Xebug: Architecture
 
 Reference for how the Xebug packages are structured and how their pieces fit
 together. This document describes the code as it exists in `packages/Xebug/` and
@@ -8,7 +8,7 @@ together. This document describes the code as it exists in `packages/Xebug/` and
 
 ## 1. Overview
 
-Xebug is a standalone, zero-dependency Godot 4 addon. It provides:
+Xebug is a zero-dependency Godot 4 addon. It provides:
 
 - a lazy runtime singleton (`XebugConsole`) that owns command registration,
   dispatch, and the in-game overlay;
@@ -18,7 +18,7 @@ Xebug is a standalone, zero-dependency Godot 4 addon. It provides:
 Hard constraint: no engine module, GDExtension, C#, or third-party package is
 required. All runtime code is plain GDScript.
 
-The addon must be installed as `addons/xebug_command_console/` because several
+The addon must be installed as `addons/xebug/` because several
 runtime entry points resolve their siblings through that `res://` path.
 
 ---
@@ -70,14 +70,14 @@ packages/
 │   │   ├── signal_source_tools.gd    scanner: state machine, tscn parser
 │   │   └── signal_health_audit.gd    healthy/orphaned/broken classification
 │   └── tests/                        headless test suites + test_runner.tscn
-├── Xebug/                       standalone product shell (plugin.cfg, README)
-├── XebugDream/                  DreamEngine adapter/product shell
+├── TextKit/                     reusable token-aware text fields
+├── Xebug/                       product shell (plugin.cfg, README)
 └── XebugLSP/                    optional alpha editor addon
 ```
 
-`tools/assemble_addons.sh` composes `XebugCore` + the shells into `dist/`
-artifacts: standalone (`addons/xebug_command_console/`), Dream adapter, and
-Dream bundle. Only one `XebugCore` copy may be installed per project.
+`tools/assemble_addons.sh` composes `XebugCore` + the shell into a `dist/`
+artifact: `dist/xebug/addons/xebug/` (a TextKit-only artifact is also produced).
+Only one `XebugCore` copy may be installed per project.
 
 ---
 
@@ -148,7 +148,7 @@ Signals: `command_registered`, `command_unregistered`, `command_executed`,
 `XebugModule` is the base class for companion modules. A module sets metadata in
 `_init()` and registers commands in `_register_commands()`.
 
-`XebugConsole._scan_modules()` opens `res://addons/xebug_command_console/modules/`
+`XebugConsole._scan_modules()` opens `res://addons/xebug/modules/`
 once, instantiates every `.gd` there, and attaches instances that expose
 `module_name` and `register_command()`. Discovery is automatic; no manual wiring
 is needed.
@@ -305,9 +305,9 @@ The plugin never owns runtime state; the console and companion tools do.
 - `tests/test_runner.tscn` / `test_runner.gd` discover and run every
   `test_*` method in `*_test.gd` under `tests/`.
 - Each test returns `{ok: bool, message: String}`.
-- Current coverage: 30 suites, 274 tests. Run headless with:
+- Current coverage: 36 suites, 300 tests. Run headless with:
   ```
-  godot --path <project> --headless res://addons/xebug_command_console/tests/test_runner.tscn
+  godot --path <project> --headless res://addons/xebug/tests/test_runner.tscn
   ```
 - CI (`.github/workflows/test.yml`) copies `packages/Xebug/` into a scratch
   project and runs the suite headless on Godot 4.7.

@@ -2,7 +2,7 @@
 ##
 ## Wraps [XebugLspTransport] + [XebugJsonRpc] into a session-aware client
 ## that handles breakpoint management, execution control, and runtime
-## introspection.  The debug protocol is push-based and stateful — a new
+## introspection.  The debug protocol is push-based and stateful: a new
 ## session begins on [code]debug_enter[/code] and ends on [code]debug_exit[/code].
 ##
 ## [b]Usage:[/b]

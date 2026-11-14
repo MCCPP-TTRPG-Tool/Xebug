@@ -1,7 +1,7 @@
 ## Input-filter policy, caret preservation, grapheme cap, undo, and IME safety.
 ##
 ## Covers the canonical package-level [TextKitInputFilter]. Host subclasses
-## (for example the Dream plugin's vendor-prefixed subclass) keep their own
+## (for example an engine adapter's vendor-prefixed subclass) keep their own
 ## handle/factory tests; this suite pins the shared algorithm and the
 ## [CodeEdit]/[LineEdit] application helpers.
 extends Node

@@ -1,9 +1,9 @@
 ## Configurable input filter for token-aware text fields.
 ##
 ## The canonical, package-level implementation. One copy lives in the TextKit
-## core so every host (the standalone bundle, the Dream bundle, and any plugin
-## that vendors `text_kit/`) shares the same algorithm; a plugin may subclass it
-## (under its own vendor-prefixed name) without re-implementing the policy.
+## core so every host that vendors `text_kit/` shares the same algorithm; a host
+## may subclass it (under its own vendor-prefixed name) without re-implementing
+## the policy.
 ##
 ## The filter is a pure policy object: [method filter] returns a new text, a
 ## corrected caret, and the list of rejected code points. It never mutates its

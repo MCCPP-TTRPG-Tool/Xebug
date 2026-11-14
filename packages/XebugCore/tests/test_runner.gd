@@ -19,7 +19,7 @@ func _ready() -> void:
 
 func _run_all_tests() -> void:
 	print("=== Xebug Test Suite ===")
-	var test_dir: String = "res://addons/xebug_command_console/tests/"
+	var test_dir: String = "res://addons/xebug/tests/"
 	var dir: DirAccess = DirAccess.open(test_dir)
 	if dir == null:
 		printerr("FAIL: Cannot open test directory at ", test_dir)

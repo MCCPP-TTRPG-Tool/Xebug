@@ -1,6 +1,6 @@
-# P-004 — TextKit: Token-Aware Text Fields
+# P-004: TextKit: Token-Aware Text Fields
 
-**Status:** Proposed — M0–M6 implemented 2026-11-11; M7 in progress (Xebug
+**Status:** Proposed - M0–M6 implemented 2026-11-11; M7 in progress (Xebug
 breakpoint/watch consumer and host fallback factory implemented; Creatical
 and console input remain)
 **Date:** 2026-11-11
@@ -8,12 +8,8 @@ and console input remain)
 **Target:** `packages/TextKit/` (first-class reusable package), assembled into
 the Xebug artifacts and optionally shipped as `addons/text_kit/`.
 **Related:**
-- `proposals/P-003-dual-variant-architecture.md` (core/shell layout)
 - `proposals/P-005-textkit-package-isolation.md` (package, artifact, and
   one-copy mechanics)
-- DreamEngine `~/Godot/Projects/DreamEngine/proposals/integration/DREAMENGINE_TEXTKIT_INTEGRATION.md`
-  (plugin-first DreamEngine adoption)
-- `proposals/P-002-debug-tooling-roadmap.md` (property edit, type validation)
 - `planning/DEBUGGER_IMPLEMENTATION_PLAN.md` WS2-3 (shared widgets), WS2-6
   (breakpoint condition/hit/log fields), WS2-7 (watch expression bar)
 - `planning/CAMPAIGN.md` 2.8 (console autocomplete popup)
@@ -71,7 +67,7 @@ explicit, undoable edit where the backend supports undo.
 
 | Decision | Choice |
 |---|---|
-| Canonical source | `packages/TextKit/` — a first-class reusable package, not a subdirectory of `XebugCore` |
+| Canonical source | `packages/TextKit/`: a first-class reusable package, not a subdirectory of `XebugCore` |
 | Layers | Pure core (`model/`, `tokenize/`, `library/`, `validate/`, `history/`, `link/`, `runtime/`, `debug/`), UI (`ui/`), host bridges (outside the package) |
 | Field control | `TextKitField extends Control` wrapping an internal `CodeEdit`; custom signals; overlay and popup are sibling controls |
 | Second backend | `LineEdit` is a host-side release fallback, not a v1 TextKit backend; a `LineEditBackend` is deferred until geometry and undo can be proven |
@@ -80,7 +76,6 @@ explicit, undoable edit where the backend supports undo.
 | History | Opt-in (`history_key = &""` disables); host-owned or lazy store; privacy-aware |
 | Debug | Pure `TextKitDebugAPI` in the package; `textkit.*` console registration lives in a Xebug host bridge |
 | Packaging | Standalone `addons/text_kit/` plus one embedded copy in Xebug artifacts; one-copy rule enforced by tooling (P-005) |
-| DreamEngine | Plugin-first; no engine C++ change now; documented trigger for a future additive primitive |
 | Expression grammar | Host-supplied tokenizer or a future companion proposal; not a full expression parser in TextKit core |
 
 ---
@@ -115,7 +110,7 @@ The debugger's own input surfaces have the same needs:
 - Console argument hints and the autocomplete popup (CAMPAIGN 2.8). The
   console input is a multi-line `TextEdit`; migrating it is a separate Xebug UI
   task (see §15.1).
-- Inspector method-call field and property editing (P-002): type validation
+- Inspector method-call field and property editing: type validation
   (`runtime/xebug_inspector.gd`).
 - Existing `LineEdit` sites in `ui/xebug_workspace_view.gd` (breakpoint
   condition/log, watch expression) are the first migration targets.
@@ -160,8 +155,7 @@ Zero-dependency means:
 - stock Godot 4.7, GDScript only;
 - no engine module, no GDExtension, no C#;
 - no third-party addon;
-- no runtime requirement on Xebug, XebugDream, DreamEngine, or
-  `AutoloadManager`;
+- no runtime requirement on Xebug or `AutoloadManager`;
 - no editor API in core;
 - no network access in core.
 
@@ -172,12 +166,11 @@ stock Godot controls; it simply must not depend on a host.
 
 | Layer | Owns | May import | Must not import | Runtime requirement |
 |---|---|---|---|---|
-| **Core** | `model/`, `tokenize/`, `library/`, `validate/`, `history/`, `link/`, `runtime/`, `debug/` | Stock Godot core types: `RefCounted`, `String`, `StringName`, `Dictionary`, `Array`, `FileAccess`, `JSON`, `Callable` | `Xebug*`, `Dream*`, `Node`, `Control`, `SceneTree`, `EditorInterface`, `EditorPlugin`, `@tool` | Headless; no viewport |
-| **UI** | `ui/` | TextKit core + stock `Control`, `CodeEdit`, `PopupPanel`, `Window`, `Theme` | `Xebug*`, `Dream*`, editor APIs | Viewport; no host |
+| **Core** | `model/`, `tokenize/`, `library/`, `validate/`, `history/`, `link/`, `runtime/`, `debug/` | Stock Godot core types: `RefCounted`, `String`, `StringName`, `Dictionary`, `Array`, `FileAccess`, `JSON`, `Callable` | `Xebug*`, `Node`, `Control`, `SceneTree`, `EditorInterface`, `EditorPlugin`, `@tool` | Headless; no viewport |
+| **UI** | `ui/` | TextKit core + stock `Control`, `CodeEdit`, `PopupPanel`, `Window`, `Theme` | `Xebug*`, editor APIs | Viewport; no host |
 | **Xebug bridge** | `packages/XebugCore/bridges/` | TextKit + XebugCore | Must not be imported by TextKit core/UI | Xebug present |
-| **Dream bridge** | DreamEngine plugin or `packages/XebugDream/bridges/` | TextKit + Dream* | Must not be imported by TextKit core/UI | DreamEngine present |
 
-The TextKit package itself contains **no** `Xebug*` or `Dream*` references,
+The TextKit package itself contains **no** `Xebug*` references,
 including no `host/` subdirectory. Bridges live in the host packages. If a
 future distribution needs a host shim inside the package, put it under `host/`
 and exclude `host/` from the standalone artifact; the default is package
@@ -188,18 +181,17 @@ separation.
 ```
 Stock Godot 4.7
       ▲
-packages/TextKit (core + ui)        no Xebug*, no Dream*
-      ▲                  ▲
-packages/XebugCore   DreamEngine plugin / XebugDream bridge
-      ▲                  ▲
-Xebug / XebugDream     Dream content tools
+packages/TextKit (core + ui)        no Xebug*
+      ▲
+packages/XebugCore
+      ▲
+Xebug
 ```
 
 Rules:
 
 - `TextKit → stock Godot`;
 - `XebugCore → TextKit + Xebug runtime` (bridge only);
-- `XebugDream → XebugCore + DreamEngine`;
 - no variant imports another variant's files by path;
 - core and UI never name a bridge or host class.
 
@@ -217,17 +209,15 @@ never calls `EditorInterface`; a host link resolver does.
 
 | Install shape | Contents | Guarantee |
 |---|---|---|
-| `addons/text_kit/` | Core + UI + tests + debug API | Imports and runs with no Xebug/Dream/editor; no `xebug.*` or `dream.*` symbols |
-| `addons/xebug_command_console/text_kit/` | One embedded copy | Xebug bundles TextKit so debug fields work without a second install |
-| `addons/xebug_dream/internal/text_kit/` | One embedded copy | Dream bundle is self-contained |
-| `addons/xebug_dream/` (adapter) | No TextKit | Requires the Xebug core copy; one-copy rule applies |
-| `addons/xebug_command_console/` without TextKit | No TextKit, no TextKit bridge | Host factory falls back to `LineEdit`; no parse errors |
+| `addons/text_kit/` | Core + UI + tests + debug API | Imports and runs with no Xebug/editor; no `xebug.*` symbols |
+| `addons/xebug/text_kit/` | One embedded copy | Xebug bundles TextKit so debug fields work without a second install |
+| `addons/xebug/` without TextKit | No TextKit, no TextKit bridge | Host factory falls back to `LineEdit`; no parse errors |
 
 Proof gates for the standalone shape:
 
 - assemble and import with only `addons/text_kit/`;
 - run the TextKit test runner headless;
-- grep the artifact for `Xebug`, `Dream[A-Z]`, `AutoloadManager`,
+- grep the artifact for `Xebug`, `AutoloadManager`,
   `EditorInterface`, `EditorPlugin`, and `@tool`;
 - parse-check core files with stock Godot.
 
@@ -251,7 +241,7 @@ release to Xebug and makes the standalone artifact a subset extraction.
 ### 4.2 Class inventory
 
 Every class named in this proposal has a file and an owner. "Host-free" means
-the file must not reference `Xebug*` or `Dream*`.
+the file must not reference `Xebug*`.
 
 | Class | File | Extends | Responsibility | Host-free |
 |---|---|---|---|---|
@@ -401,10 +391,6 @@ packages/XebugCore/
     ├── xebug_textkit_module.gd
     ├── xebug_textkit_library_source.gd
     └── xebug_textkit_link_resolver.gd
-
-packages/XebugDream/
-└── bridges/
-    └── xebug_dream_textkit_bridge.gd
 ```
 
 `packages/XebugCore/bridges/` is copied only into Xebug artifacts where
@@ -416,9 +402,7 @@ assembler and checks are specified in P-005.
 | Artifact | TextKit location | Console bridge |
 |---|---|---|
 | `textkit-standalone` | `addons/text_kit/` | No |
-| `xebug-standalone` | `addons/xebug_command_console/text_kit/` | Yes, `bridges/` |
-| `xebug-dream-adapter` | None | Yes if the Xebug core copy is installed |
-| `xebug-dream-bundle` | `addons/xebug_dream/internal/text_kit/` | Yes, bundled |
+| `xebug-standalone` | `addons/xebug/text_kit/` | Yes, `bridges/` |
 
 A project may install **at most one** TextKit copy. Installing both
 `addons/text_kit/` and a bundled copy causes duplicate `class_name` parse
@@ -507,7 +491,7 @@ an edit, so a stale result can never rewrite the wrong span.
   `end_complex_operation()` pair so it is one undo step. On a backend without
   public undo, the limitation is reported rather than hidden.
 - No validator runs on every keystroke for every field; see §11.3.
-- No core file references `Xebug*`, `Dream*`, `AutoloadManager`, or an editor
+- No core file references `Xebug*`, `AutoloadManager`, or an editor
   API.
 - History is opt-in; an empty `history_key` disables it.
 - No silent truncation: exceeding `max_tokens` or the length budget emits a
@@ -1246,15 +1230,15 @@ codes; the field sorts by order and deduplicates by `(code, span)`.
 
 ### 11.2 Provided validators
 
-- **Vocabulary** — token must exist in its library; emits `ERROR` plus a
+- **Vocabulary**: token must exist in its library; emits `ERROR` plus a
   "did you mean" quickfix from the fuzzy ranker.
-- **Grammar** — segment count, allowed kinds per position, required prefix
+- **Grammar**: segment count, allowed kinds per position, required prefix
   (for example `mode.`), character rules for slugs.
-- **Cross-field** — compares a token against another field or registry
+- **Cross-field**: compares a token against another field or registry
   (`status == available` requires a runtime-supported id; `home_faction` must
   exist in the faction registry). It reads the other field's committed
   value/last diagnostics and never calls `validate()` recursively.
-- **Custom callable** — a project-specific rule with the same contract.
+- **Custom callable**: a project-specific rule with the same contract.
 
 ### 11.3 When validation runs
 
@@ -1571,14 +1555,12 @@ If `[field]` is omitted, the focused registered field is used; if none is
 focused, the command returns `ok: false` with a helpful message. `textkit.fields`
 is the discovery command.
 
-### 15.4 DreamEngine
+### 15.4 Host engine
 
-DreamEngine adopts TextKit as a **plugin/library**, not an engine change. The
-companion proposal at
-`~/Godot/Projects/DreamEngine/proposals/integration/DREAMENGINE_TEXTKIT_INTEGRATION.md`
-defines the vendor pin, optional `DreamTextKitBridge`, capability id, fallback,
-and the concrete trigger for a future additive engine primitive. There is no
-C++ change in this proposal.
+A host engine adopts TextKit as a **plugin/library**, not an engine change. A
+companion integration proposal defines the vendor pin, an optional host bridge,
+the capability id, the fallback, and the concrete trigger for a future additive
+engine primitive. There is no C++ change in this proposal.
 
 ### 15.5 Creatical
 
@@ -1640,10 +1622,8 @@ Notes:
 
 P-005 is the canonical packaging document. Summary:
 
-- `dist/textkit-standalone/addons/text_kit/` — core + UI + tests + debug API;
+- `dist/textkit-standalone/addons/text_kit/`: core + UI + tests + debug API;
 - Xebug standalone embeds one copy under `text_kit/`;
-- Dream bundle embeds one copy under `internal/text_kit/`;
-- Dream adapter carries no TextKit;
 - a project may install at most one copy;
 - `check_project.sh` (or a `test_matrix.sh` row) rejects a project with both
   `addons/text_kit/` and a bundled copy;
@@ -1690,9 +1670,8 @@ the installed version is older.
 ### 16.6 Test matrix
 
 See §20 for suites and P-005 for the CI matrix. Required rows: TextKit-only,
-Xebug standalone with TextKit, Xebug without TextKit, Dream bundle, Dream
-adapter, duplicate-copy negative, editor import vs runtime, TextKit absent
-fallback.
+Xebug standalone with TextKit, Xebug without TextKit, duplicate-copy negative,
+editor import vs runtime, TextKit absent fallback.
 
 ---
 
@@ -1713,7 +1692,7 @@ fallback.
 - No secret detection; sensitive fields opt out of history and redact debug
   output.
 - No changes to the existing command result contract.
-- No engine fork or GDExtension for TextKit; DreamEngine consumes it as a
+- No engine fork or GDExtension for TextKit; the host engine consumes it as a
   plugin.
 
 ---
@@ -1727,7 +1706,7 @@ fallback.
   `runtime/`, `debug/`) must parse and test without a viewport and without
   `Control`/`Node`.
 - `class_name` must not collide with Xebug or game classes. `TextKit*` is
-  currently unused in Xebug and DreamEngine at the time of writing.
+  currently unused in Xebug at the time of writing.
 - Adding TextKit must not regress the existing suite (158 tests at the time of
   writing; the suite count lives in `planning/BACKLOG.md` and
   `docs/ARCHITECTURE.md`) or the standalone artifact size gate (if one is
@@ -1781,7 +1760,7 @@ filtering, no unbounded fuzzy distance.
 | ID | Milestone | Output | Exit |
 |---|---|---|---|
 | M0 | Model + tokenizers | `core/model/`, `core/tokenize/` | Round-trip property tests for path/CSV/word; spans/gaps/generation |
-| M0.5 | Isolation + package skeleton | `packages/TextKit/`, standalone artifact, one-copy checks | TextKit-only import/test with no Xebug/Dream; duplicate-copy negative fails |
+| M0.5 | Isolation + package skeleton | `packages/TextKit/`, standalone artifact, one-copy checks | TextKit-only import/test with no Xebug; duplicate-copy negative fails |
 | M1 | Field facade + CodeEdit backend + registry | `ui/textkit_field.gd`, `textkit_code_edit_backend.gd`, `textkit_line_field.gd`, `textkit_field_registry.gd` | Scene-safe construction; editable field; tokens exposed; `text_changed`/`text_submitted` parity via signals; registry weak refs |
 | M2 | Diagnostics overlay + geometry | `ui/textkit_overlay.gd`, `textkit_span_geometry.gd`, `core/runtime/textkit_text_map.gd` | Error/warning spans at correct rects; wrap/offscreen handling; no input regressions |
 | M3 | Libraries + popup (sync first) | `core/library/`, `ui/textkit_popup.gd` | Fuzzy substitution; per-segment bindings; keyboard-first; native completion disabled; async contract defined |
@@ -1794,7 +1773,7 @@ M0–M6 are implemented; M7a (Xebug consumer + fallback factory) is implemented;
 M0 is implemented (2026-11-11): `packages/TextKit/core/` plus a 43-test headless
 suite in `packages/TextKit/tests/`, run by `tools/test_textkit.sh`.
 M0.5 is implemented (2026-11-11): `dist/textkit-standalone`, embedded copies in
-the Xebug standalone and Dream bundle, isolation/class-ownership/marker checks,
+the Xebug standalone, isolation/class-ownership/marker checks,
 the `--installed-project` one-copy gate, and matrix rows for standalone,
 no-TextKit, and duplicate-copy rejection.
 M1 is implemented (2026-11-11): `TextKitDescriptor`, `TextKitField`,
@@ -1843,23 +1822,23 @@ Creatical project integration and console input remain (M7b).
 
 Added to `packages/TextKit/tests/` and run by the TextKit runner:
 
-- `textkit_tokenizer_test.gd` — round-trip, spans, gaps, separators, Unicode,
+- `textkit_tokenizer_test.gd`: round-trip, spans, gaps, separators, Unicode,
   empty/duplicate tokens, CSV whitespace/quoting, path empty segments, JSON
   escapes.
-- `textkit_library_test.gd` — prefix/substring/fuzzy ranking, tie-break,
+- `textkit_library_test.gd`: prefix/substring/fuzzy ranking, tie-break,
   dedupe, MRU boost, provider contract, async request id/cancel/timeout,
   one-default-entry.
-- `textkit_validate_test.gd` — vocabulary/grammar/cross diagnostics,
+- `textkit_validate_test.gd`: vocabulary/grammar/cross diagnostics,
   severities, quickfix spans, block-on-error, purity, null/error handling,
   dedupe/caps.
-- `textkit_history_test.gd` — opt-in, cap, MRU, corrupt-file recovery, atomic
+- `textkit_history_test.gd`: opt-in, cap, MRU, corrupt-file recovery, atomic
   flush, redaction, schema migration.
-- `textkit_stats_test.gd` — counts, coverage, duplicates, cheap vs
+- `textkit_stats_test.gd`: counts, coverage, duplicates, cheap vs
   validation-dependent.
-- `textkit_text_map_test.gd` — offset ↔ line/column, CRLF normalization,
+- `textkit_text_map_test.gd`: offset ↔ line/column, CRLF normalization,
   trailing lines, grapheme snapping.
-- `textkit_debug_api_test.gd` — pure `{ok, command, message, result}` contract.
-- `xebug_textkit_module_test.gd` — registration/unregistration lifecycle,
+- `textkit_debug_api_test.gd`: pure `{ok, command, message, result}` contract.
+- `xebug_textkit_module_test.gd`: registration/unregistration lifecycle,
   command contract, field addressing, redaction (host suite, Xebug present).
 
 ### 20.2 Negative, property, and fuzz
@@ -1887,11 +1866,9 @@ Added to `packages/TextKit/tests/` and run by the TextKit runner:
 
 | Row | Purpose |
 |---|---|
-| `textkit-standalone` | Import/test with no Xebug/Dream; isolation grep |
+| `textkit-standalone` | Import/test with no Xebug; isolation grep |
 | `xebug-standalone` | TextKit bundled; debug bridge and command tests |
 | `xebug-no-textkit` | TextKit absent; fallback factory parses/runs; no TextKit bridge |
-| `dream-bundle` | Self-contained Dream artifact; TextKit test runner |
-| `dream-adapter` | Adapter + Xebug core; no second TextKit copy |
 | `duplicate-textkit` (negative) | `check_project.sh` must fail when both copies exist |
 | `editor-import` | Editor import and runtime both parse cleanly |
 
@@ -1918,7 +1895,6 @@ tokenizer edge cases in the tables.
 | Expression grammar | Host-supplied or future companion; not core v1 |
 | Console input | Separate Xebug UI task; console suggestions last |
 | Standalone artifact | Ship `textkit-standalone` in the same release; P-005 is the isolation proof |
-| DreamEngine | Plugin-first; no engine change now |
 | `@tool`/editor usage | Runtime-only v1; editor usage is a later host decision |
 | i18n | Message keys + English fallback from day one |
 
@@ -1927,7 +1903,7 @@ tokenizer edge cases in the tables.
 1. **Resolved by P-005:** the first TextKit release ships the standalone
    artifact; the artifact is the isolation proof. It is not deferred to the
    first non-debug consumer.
-2. Who owns the shared hazard/tag/quirk vocabularies — a Creatical constant
+2. Who owns the shared hazard/tag/quirk vocabularies - a Creatical constant
    module, a vocabulary resource, or a separate content package?
 3. Should `TextKitDescriptor` become a `Resource` for `.tres` presets in v2, or
    stay code-constructed?
@@ -1941,7 +1917,7 @@ These do not block M0–M2.
 
 ---
 
-## Appendix A — Example wiring (design sketch, not final code)
+## Appendix A: Example wiring (design sketch, not final code)
 
 ```gdscript
 func _build_mode_id_field() -> TextKitField:
@@ -1984,7 +1960,7 @@ func _binding(kind: StringName, segment_index: int, library: TextKitLibrary) -> 
 	return binding
 ```
 
-## Appendix B — Async library example
+## Appendix B: Async library example
 
 ```gdscript
 class_name HttpVocabularyLibrary
@@ -2014,7 +1990,7 @@ func _fetch_async(request_id: int, prefix: String, limit: int) -> void:
 The field ignores results whose `request_id` is not current or whose generation
 no longer matches the tokenization.
 
-## Appendix C — Custom validator and cross-field context
+## Appendix C: Custom validator and cross-field context
 
 ```gdscript
 class_name HomeFactionValidator
@@ -2040,7 +2016,7 @@ func validate(tokens: Array[TextKitToken], context: TextKitValidationContext) ->
 Cross-field validators read committed values/last diagnostics; they never call
 `validate()` recursively.
 
-## Appendix D — Fallback factory and feature detection
+## Appendix D: Fallback factory and feature detection
 
 ```gdscript
 class_name HostTextFieldFactory
@@ -2065,7 +2041,7 @@ static func create(descriptor: Object) -> Control:
 The fallback path has no static `TextKitField` reference, so a release build
 that strips TextKit still parses.
 
-## Appendix E — Xebug module and pure debug API
+## Appendix E: Xebug module and pure debug API
 
 ```gdscript
 class_name TextKitDebugAPI
@@ -2090,7 +2066,7 @@ func tokens(field_id: StringName) -> Dictionary:
 class. The standalone artifact ships `TextKitDebugAPI` but not the Xebug
 module.
 
-## Appendix F — History schema and migration
+## Appendix F: History schema and migration
 
 ```json
 {
@@ -2108,7 +2084,7 @@ defaults to 1; a corrupt file is discarded with a warning, never fatal; a
 schema newer than the code is left untouched and history is disabled for that
 session.
 
-## Appendix G — Old-to-new section map
+## Appendix G: Old-to-new section map
 
 | Old P-004 | Revised location |
 |---|---|

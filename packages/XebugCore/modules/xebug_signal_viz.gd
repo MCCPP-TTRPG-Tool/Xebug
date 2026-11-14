@@ -3,7 +3,7 @@
 ## [XebugSignalViz] provides commands to list, inspect, and watch signals
 ## on live nodes. Uses Godot's native [method Object.get_signal_list],
 ## [method Object.get_signal_connection_list], and [method Object.get_incoming_connections]
-## for efficient runtime extraction — no static file parsing required.
+## for efficient runtime extraction: no static file parsing required.
 ##
 ## Registered commands:
 ## [code]signal.list[/code], [code]signal.info[/code], [code]signal.connections[/code],
@@ -713,7 +713,7 @@ func _cmd_audit(args: PackedStringArray) -> Dictionary:
 			var locations: Array[String] = []
 			for d: Dictionary in decls:
 				locations.append("%s:%d" % [String(d.get("file", "?")), int(d.get("line", 0))])
-			console.append_output_line("  [color=yellow]%s[/color] [color=gray]— %s[/color] — %s" % [
+			console.append_output_line("  [color=yellow]%s[/color] [color=gray]- %s[/color] - %s" % [
 				String(entry.get("signal_name", "?")),
 				String(entry.get("reason", "")),
 				", ".join(locations)
@@ -723,7 +723,7 @@ func _cmd_audit(args: PackedStringArray) -> Dictionary:
 		console.append_output_line("\n[color=red][b]Broken[/b] (%d):[/color]" % broken.size())
 		for entry: Dictionary in broken:
 			if entry.has("reason") and entry.has("file"):
-				console.append_output_line("  [color=red]%s[/color] @ %s:%d → [color=red]%s[/color] — %s" % [
+				console.append_output_line("  [color=red]%s[/color] @ %s:%d → [color=red]%s[/color] - %s" % [
 					String(entry.get("signal_name", "?")),
 					String(entry.get("file", "?")),
 					int(entry.get("line", 0)),
@@ -759,7 +759,7 @@ func _cmd_orphans(_args: PackedStringArray) -> Dictionary:
 		var locations: Array[String] = []
 		for d: Dictionary in decls:
 			locations.append("%s:%d" % [String(d.get("file", "?")), int(d.get("line", 0))])
-		console.append_output_line("  [color=yellow]%s[/color] — %s — %s" % [
+		console.append_output_line("  [color=yellow]%s[/color] - %s - %s" % [
 			String(entry.get("signal_name", "?")),
 			String(entry.get("reason", "")),
 			", ".join(locations)

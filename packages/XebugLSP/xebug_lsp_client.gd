@@ -39,7 +39,7 @@ signal request_completed(id: int, result: Dictionary)
 ## [param message] Human-readable description.
 signal lsp_error(message: String)
 
-## LSP server host (always loopback — both processes are local).
+## LSP server host (always loopback: both processes are local).
 const LSP_HOST: String = "127.0.0.1"
 ## Godot's default LSP port.
 const LSP_PORT: int = 6005

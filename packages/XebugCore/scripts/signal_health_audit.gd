@@ -1,9 +1,9 @@
 ## Cross-reference engine for signal audit reports.
 ##
 ## Composes [SignalSourceTools] scan data to produce categorized reports:
-## - [method audit] — full report: healthy, orphaned, broken, warnings
-## - [method find_orphans] — signals declared but never used
-## - [method trace_signal] — follow one signal across all files
+## - [method audit]: full report: healthy, orphaned, broken, warnings
+## - [method find_orphans]: signals declared but never used
+## - [method trace_signal]: follow one signal across all files
 ##
 ## Designed as the GDScript equivalent of the proposed MCP tool
 ## [code]audit_gdscript_signal_health[/code].

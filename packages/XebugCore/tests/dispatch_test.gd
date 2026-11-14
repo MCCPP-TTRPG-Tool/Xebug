@@ -125,7 +125,7 @@ func test_safe_command_always_allowed() -> Dictionary:
 	if console == null:
 		return {"ok": false, "message": "instance null"}
 	console.register_command("test.safecmd", Callable(self, "_cmd_echo"), "", "", "TestProvider")
-	# Default permission is "safe" — should not block.
+	# Default permission is "safe": should not block.
 	var result: Dictionary = console.execute_command("test.safecmd hello")
 	console.unregister_command("test.safecmd")
 	if not result.get("ok", false):

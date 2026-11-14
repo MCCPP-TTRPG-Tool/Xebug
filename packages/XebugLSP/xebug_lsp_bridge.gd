@@ -132,7 +132,7 @@ func _connect_lsp() -> void:
 		push_warning("%s: LSP server ready." % "LSP Bridge")
 	)
 	_lsp.lsp_error.connect(func(msg: String) -> void:
-		push_warning("%s: LSP error — %s" % ["LSP Bridge", msg])
+		push_warning("%s: LSP error - %s" % ["LSP Bridge", msg])
 	)
 	_lsp.request_completed.connect(_on_lsp_completed)
 
@@ -226,7 +226,7 @@ func _cmd_lsp_results(args: PackedStringArray) -> Dictionary:
 	var lines: PackedStringArray = PackedStringArray()
 	for key: String in _lsp_cache:
 		if filter.is_empty() or key.to_lower().contains(filter):
-			lines.append("  [%s] — %s" % [key, _describe_cache_entry(key)])
+			lines.append("  [%s] - %s" % [key, _describe_cache_entry(key)])
 	if lines.is_empty():
 		return _ok("No cached results matching '%s'." % filter)
 	lines.insert(0, "Cached LSP results:")

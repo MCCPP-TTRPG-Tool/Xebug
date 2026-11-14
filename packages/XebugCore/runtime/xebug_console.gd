@@ -470,7 +470,7 @@ func get_command_metadata(command_name: String) -> Dictionary:
 
 ## Registers a module node with the console registry.
 ## Called automatically by the module during initialization.
-## Uses duck typing — the node must provide [code]module_name[/code]
+## Uses duck typing: the node must provide [code]module_name[/code]
 ## and [code]get_module_info()[/code].
 ## [param module_node] The module instance.
 ## [return] True if the module was registered successfully.
@@ -869,7 +869,7 @@ func _build_in_game_console_ui() -> void:
 
 	_passthrough_button = Button.new()
 	_passthrough_button.text = "\u21C4"  # ⇄ passthrough icon
-	_passthrough_button.tooltip_text = "Toggle input passthrough — when ON, game receives inputs while console is open."
+	_passthrough_button.tooltip_text = "Toggle input passthrough - when ON, game receives inputs while console is open."
 	_passthrough_button.pressed.connect(toggle_passthrough)
 	title_row.add_child(_passthrough_button)
 
@@ -1039,7 +1039,7 @@ func _update_passthrough_button() -> void:
 		return
 	if _input_passthrough_enabled:
 		_passthrough_button.text = "\u21C4"  # ⇄
-		_passthrough_button.tooltip_text = "Input Passthrough: ON — game receives inputs while console is open.\nClick to block game input."
+		_passthrough_button.tooltip_text = "Input Passthrough: ON - game receives inputs while console is open.\nClick to block game input."
 		_passthrough_button.add_theme_color_override("font_color", Color(1, 0.6, 0.2))
 		if _console_panel != null:
 			var style: StyleBoxFlat = StyleBoxFlat.new()
@@ -1047,7 +1047,7 @@ func _update_passthrough_button() -> void:
 			_console_panel.add_theme_stylebox_override("panel", style)
 	else:
 		_passthrough_button.text = "\u21C4"  # ⇄
-		_passthrough_button.tooltip_text = "Input Passthrough: OFF — game inputs blocked while console is open.\nClick to allow game inputs."
+		_passthrough_button.tooltip_text = "Input Passthrough: OFF - game inputs blocked while console is open.\nClick to allow game inputs."
 		_passthrough_button.add_theme_color_override("font_color", Color(1, 1, 1))
 		if _console_panel != null:
 			var style: StyleBoxFlat = StyleBoxFlat.new()
@@ -1210,7 +1210,7 @@ func _cmd_history_clear(_args: PackedStringArray) -> Dictionary:
 	return {"ok": true, "command": "history.clear", "message": "Command history cleared."}
 
 
-## Built-in search command — filters output lines with a regex pattern.
+## Built-in search command: filters output lines with a regex pattern.
 func _cmd_search(args: PackedStringArray) -> Dictionary:
 	if args.is_empty():
 		return _cmd_search_clear(args)
@@ -1219,7 +1219,7 @@ func _cmd_search(args: PackedStringArray) -> Dictionary:
 	return {"ok": true, "command": "search", "message": "Filtering output with pattern '%s'." % _search_pattern}
 
 
-## Built-in search.clear command — clears the output filter.
+## Built-in search.clear command: clears the output filter.
 func _cmd_search_clear(_args: PackedStringArray) -> Dictionary:
 	var was_filtered: bool = not _search_pattern.is_empty()
 	_search_pattern = ""
@@ -1309,7 +1309,7 @@ func _close_search() -> void:
 	_set_search_visible(false)
 
 
-## Called when the search input text changes — updates the filter pattern.
+## Called when the search input text changes: updates the filter pattern.
 func _on_search_text_changed() -> void:
 	if _search_input == null:
 		return
@@ -1317,7 +1317,7 @@ func _on_search_text_changed() -> void:
 	_render_output()
 
 
-## Handles input on the search input field — Esc closes the search bar.
+## Handles input on the search input field: Esc closes the search bar.
 func _on_search_input_gui_input(event: InputEvent) -> void:
 	if event is InputEventKey:
 		var ke: InputEventKey = event
@@ -1564,7 +1564,7 @@ func _cmd_modules(args: PackedStringArray) -> Dictionary:
 		return {
 			"ok": true,
 			"command": "modules",
-			"message": "%s v%s — %s (%d commands)" % [info.get("name"), info.get("version"), info.get("description"), info.get("command_count")],
+			"message": "%s v%s - %s (%d commands)" % [info.get("name"), info.get("version"), info.get("description"), info.get("command_count")],
 			"module": info
 		}
 
@@ -1580,7 +1580,7 @@ func _cmd_modules(args: PackedStringArray) -> Dictionary:
 	var lines: PackedStringArray = PackedStringArray()
 	lines.append("Registered modules (%d):" % all_info.size())
 	for info: Dictionary in all_info:
-		lines.append("  %s v%s — %s (%d commands)" % [info.get("name"), info.get("version"), info.get("description"), info.get("command_count")])
+		lines.append("  %s v%s - %s (%d commands)" % [info.get("name"), info.get("version"), info.get("description"), info.get("command_count")])
 
 	return {
 		"ok": true,
@@ -1612,7 +1612,7 @@ func _cmd_providers(_args: PackedStringArray) -> Dictionary:
 		})
 
 	var lines: PackedStringArray = PackedStringArray()
-	lines.append("Providers (%d) — %d total commands:" % [provider_counts.size(), total_commands])
+	lines.append("Providers (%d): %d total commands:" % [provider_counts.size(), total_commands])
 	for info: Dictionary in providers_array:
 		lines.append("  %s: %d commands" % [info.get("name"), info.get("command_count")])
 

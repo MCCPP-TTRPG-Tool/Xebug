@@ -9,7 +9,7 @@ func _init_monitor() -> void:
 	for child: Node in tree.root.get_children():
 		if child.name == "XebugInputMonitor":
 			return
-	var script = load("res://addons/xebug_command_console/xebug_input_monitor.gd")
+	var script = load("res://addons/xebug/xebug_input_monitor.gd")
 	if script == null:
 		return
 	var monitor = script.new()

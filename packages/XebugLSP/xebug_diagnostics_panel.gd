@@ -4,7 +4,7 @@
 ## them in a filterable, sortable list.  Double-clicking an entry opens
 ## the file at the diagnostic location.
 ##
-## Does [b]not[/b] own an LSP client — the plugin feeds diagnostics via
+## Does [b]not[/b] own an LSP client: the plugin feeds diagnostics via
 ## [method add_diagnostics] when the LSP client emits them.
 class_name XebugDiagnosticsPanel
 extends VBoxContainer

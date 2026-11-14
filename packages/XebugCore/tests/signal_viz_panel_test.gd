@@ -2,7 +2,7 @@
 extends Node
 
 
-const PANEL_PATH: String = "res://addons/xebug_command_console/scripts/signal_viz_panel.gd"
+const PANEL_PATH: String = "res://addons/xebug/scripts/signal_viz_panel.gd"
 
 
 func _sample_scan() -> Dictionary:

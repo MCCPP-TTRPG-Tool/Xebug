@@ -9,7 +9,7 @@ func _init_logger() -> void:
 	for child: Node in tree.root.get_children():
 		if child.name == "XebugLogger":
 			return
-	var script = load("res://addons/xebug_command_console/xebug_logger.gd")
+	var script = load("res://addons/xebug/xebug_logger.gd")
 	if script == null:
 		return
 	var logger = script.new()

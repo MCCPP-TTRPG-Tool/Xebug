@@ -2,26 +2,22 @@
 # Assemble Xebug release artifacts.
 #
 # Usage:
-#   tools/assemble_addons.sh [standalone|dream-adapter|dream-bundle|textkit|all]
+#   tools/assemble_addons.sh [xebug|textkit|all]
 #
 # Artifacts:
-#   dist/xebug-standalone/addons/xebug_command_console/   (includes text_kit/)
-#   dist/xebug-dream-adapter/addons/xebug_dream/          (no TextKit)
-#   dist/xebug-dream-bundle/addons/xebug_dream/           (core + text_kit under internal/)
-#   dist/textkit-standalone/addons/text_kit/              (TextKit only)
+#   dist/xebug/addons/xebug/        (Xebug console, includes text_kit/)
+#   dist/textkit/addons/text_kit/   (TextKit only)
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 CORE="$ROOT/packages/XebugCore"
-SHELL="$ROOT/packages/Xebug"
-DREAM="$ROOT/packages/XebugDream"
+SHELL_PKG="$ROOT/packages/Xebug"
 TEXTKIT="$ROOT/packages/TextKit"
 DIST="$ROOT/dist"
 mkdir -p "$DIST"
 : > "$DIST/.gdignore"
 
 CORE_VERSION="1.1.0"
-DREAM_VERSION="0.1.0-alpha"
 TEXTKIT_VERSION="$(cat "$TEXTKIT/VERSION" 2>/dev/null || echo unknown)"
 COMMIT="$(git -C "$ROOT" rev-parse --short HEAD 2>/dev/null || echo unknown)"
 
@@ -38,7 +34,6 @@ write_json() {
 {
   "variant": "$variant",
   "core_version": "$CORE_VERSION",
-  "dream_version": "$DREAM_VERSION",
   "commit": "$COMMIT",
   "core_path": "$core_path",
   "textkit_version": "$textkit_version",
@@ -50,7 +45,6 @@ EOF
 {
   "variant": "$variant",
   "core_version": "$CORE_VERSION",
-  "dream_version": "$DREAM_VERSION",
   "commit": "$COMMIT",
   "core_path": "$core_path"
 }
@@ -114,75 +108,40 @@ copy_textkit() {
 	fi
 }
 
-assemble_standalone() {
-	local out="$DIST/xebug-standalone"
-	local dest="$out/addons/xebug_command_console"
+assemble_xebug() {
+	local out="$DIST/xebug"
+	local dest="$out/addons/xebug"
 	rm -rf "$out"
 	mkdir -p "$dest"
 	copy_core "$dest"
-	copy_textkit "$dest/text_kit" "standalone" "res://addons/xebug_command_console/text_kit/"
-	cp "$SHELL/plugin.cfg" "$dest/plugin.cfg"
-	cp "$SHELL/dream.plugin.json" "$dest/dream.plugin.json"
-	cp "$SHELL/README.md" "$dest/README.md"
-	cp "$SHELL/COMMAND_AUTHORING.md" "$dest/COMMAND_AUTHORING.md"
+	copy_textkit "$dest/text_kit" "xebug" "res://addons/xebug/text_kit/"
+	cp "$SHELL_PKG/plugin.cfg" "$dest/plugin.cfg"
+	cp "$SHELL_PKG/README.md" "$dest/README.md"
+	cp "$SHELL_PKG/COMMAND_AUTHORING.md" "$dest/COMMAND_AUTHORING.md"
 	cp "$ROOT/LICENSE" "$dest/LICENSE"
-	write_json "$dest/BUILD_INFO.json" "standalone" "." "$TEXTKIT_VERSION" "bundled"
-	write_json "$dest/xebug_core_install.json" "standalone" "."
+	write_json "$dest/BUILD_INFO.json" "xebug" "." "$TEXTKIT_VERSION" "bundled"
+	write_json "$dest/xebug_core_install.json" "xebug" "."
 	echo "assembled $dest"
 }
 
-assemble_dream_adapter() {
-	local out="$DIST/xebug-dream-adapter"
-	local dest="$out/addons/xebug_dream"
-	rm -rf "$out"
-	mkdir -p "$dest"
-	cp -r "$DREAM"/. "$dest"/
-	cp "$ROOT/LICENSE" "$dest/LICENSE"
-	write_json "$dest/BUILD_INFO.json" "dream-adapter" "external" "" "absent"
-	echo "assembled $dest (requires addons/xebug_command_console/)"
-}
-
-assemble_dream_bundle() {
-	local out="$DIST/xebug-dream-bundle"
-	local dest="$out/addons/xebug_dream"
-	local internal="$dest/internal"
-	rm -rf "$out"
-	mkdir -p "$dest"
-	cp -r "$DREAM"/. "$dest"/
-	copy_core "$internal"
-	copy_textkit "$internal/text_kit" "dream-bundle" "res://addons/xebug_dream/internal/text_kit/"
-	# The bundle embeds the core, so the provider manifest must point at it.
-	if [ -f "$dest/xebug_provider.tres" ]; then
-		sed -i 's#res://addons/xebug_command_console/#res://addons/xebug_dream/internal/#g' "$dest/xebug_provider.tres"
-	fi
-	cp "$ROOT/LICENSE" "$dest/LICENSE"
-	write_json "$dest/BUILD_INFO.json" "dream-bundle" "internal" "$TEXTKIT_VERSION" "bundled"
-	write_json "$internal/xebug_core_install.json" "dream-bundle" "internal"
-	echo "assembled $dest (self-contained)"
-}
-
 assemble_textkit() {
-	local out="$DIST/textkit-standalone"
+	local out="$DIST/textkit"
 	local dest="$out/addons/text_kit"
 	rm -rf "$out"
 	mkdir -p "$dest"
-	copy_textkit "$dest" "textkit-standalone" "res://addons/text_kit/"
+	copy_textkit "$dest" "textkit" "res://addons/text_kit/"
 	echo "assembled $dest"
 }
 
 case "${1:-all}" in
-	standalone) assemble_standalone ;;
-	dream-adapter) assemble_dream_adapter ;;
-	dream-bundle) assemble_dream_bundle ;;
+	xebug) assemble_xebug ;;
 	textkit) assemble_textkit ;;
 	all)
-		assemble_standalone
-		assemble_dream_adapter
-		assemble_dream_bundle
+		assemble_xebug
 		assemble_textkit
 		;;
 	*)
-		echo "usage: $0 [standalone|dream-adapter|dream-bundle|textkit|all]" >&2
+		echo "usage: $0 [xebug|textkit|all]" >&2
 		exit 2
 		;;
 esac

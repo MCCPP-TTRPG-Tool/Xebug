@@ -23,11 +23,11 @@ clock.
 
 Each `TextKitToken` has:
 
-- `span` — a half-open code-point range;
-- `text` — the raw substring covered by `span`;
-- `kind` — a `TextKitTokenKind` constant or a host-defined `StringName`;
-- `segment_index` — the path/CSV position, or -1;
-- `resolved` — the logical value (trimmed/unquoted).
+- `span`: a half-open code-point range;
+- `text`: the raw substring covered by `span`;
+- `kind`: a `TextKitTokenKind` constant or a host-defined `StringName`;
+- `segment_index`: the path/CSV position, or -1;
+- `resolved`: the logical value (trimmed/unquoted).
 
 `TextKitTokenization.build_gaps()` fills `gaps` with the complement of the token
 spans. For every tokenizer:

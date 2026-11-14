@@ -33,7 +33,7 @@ func _expression_control(field_id: String) -> Control:
 
 
 ## Drives one reactive edit: seed [param base], insert [param inserted] at
-## [param at], then dispatch the control's `text_changed` — the surface the
+## [param at], then dispatch the control's `text_changed`: the surface the
 ## filter reacts to (scripted edits do not emit it in this build).
 func _drive(control: Control, base: String, inserted: String, at: int) -> void:
 	var editor: CodeEdit = control.call("get_editor") as CodeEdit
@@ -111,11 +111,18 @@ func test_expression_filter_undo_grouping_limitation() -> Dictionary:
 		return {"ok": false, "message": "expression field is not TextKit-backed"}
 	_drive(control, "a", String.chr(0x01) + "b", 1)
 	var filtered: String = _value(control)
+	var native: bool = editor.has_method("set_input_filter")
 	editor.undo()
 	var after_undo: String = _value(control)
 	control.free()
 	if filtered != "ab":
 		return {"ok": false, "message": "control character survived before undo"}
+	if native:
+		# The preventive hook rejected the control character before commit, so
+		# the user's allowed "b" insert is one action; one undo removes it.
+		if after_undo != "a":
+			return {"ok": false, "message": "native one undo was not one step, got %s" % after_undo}
+		return {"ok": true, "message": "native hook keeps one undo step (blocked run never committed)"}
 	if not after_undo.contains(String.chr(0x01)):
 		return {"ok": false, "message": "expected one undo to restore the blocked run (row 3), got %s" % after_undo}
 	return {"ok": true, "message": "row-3 undo grouping limit reproduced (one undo restores the blocked run)"}

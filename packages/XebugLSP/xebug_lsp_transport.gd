@@ -12,7 +12,7 @@
 ##   transport.connect_to_host("127.0.0.1", 6005)
 ## [/codeblock]
 ##
-## Create two instances — one for LSP (port 6005), one for Debug (port 6006).
+## Create two instances: one for LSP (port 6005), one for Debug (port 6006).
 class_name XebugLspTransport
 extends Node
 
@@ -182,7 +182,7 @@ func _poll_incoming() -> void:
 # ------------------------------------------------------------------ Internal: helpers
 
 ## Tears down the socket and parser, resetting all state.
-## Does not emit signals — callers are responsible for that.
+## Does not emit signals: callers are responsible for that.
 func _cleanup() -> void:
 	_is_connecting = false
 	_is_connected = false

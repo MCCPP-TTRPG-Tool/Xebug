@@ -175,15 +175,13 @@ func test_inspect_set_and_undo() -> Dictionary:
 	return {"ok": true, "message": "inspect.set + undo works"}
 
 
-func test_no_dream_commands_without_engine() -> Dictionary:
+func test_no_engine_provider_without_engine() -> Dictionary:
 	var console: XebugConsole = _console()
-	if console.has_command("dream.status"):
-		return {"ok": false, "message": "dream.status registered without DreamEngine"}
 	for provider: Object in console.get_providers():
 		var provider_id: Variant = provider.get("provider_id")
-		if provider_id != null and String(provider_id) == "dream":
-			return {"ok": false, "message": "dream provider active without DreamEngine"}
-	return {"ok": true, "message": "Dream provider absent without DreamEngine"}
+		if provider_id != null and String(provider_id) == "engine":
+			return {"ok": false, "message": "engine provider active without an engine"}
+	return {"ok": true, "message": "engine provider absent without an engine"}
 
 
 func test_debug_run_to_requires_active_debugger() -> Dictionary:

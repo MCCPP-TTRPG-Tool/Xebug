@@ -1,15 +1,15 @@
 # TextKit Changelog
 
-## 0.1.0 — 2026-11-11 (M0–M7 partial)
+## 0.1.0: 2026-11-11 (M0–M7 partial)
 
 - Added the model: span, token kind, token, tokenization, diagnostic,
   quickfix, action, edit, and edit plan.
 - Added path, CSV, and word tokenizers.
 - Added package facades (`TextKit`, `TextKitCore`, `TextKitPackage`,
   `TextKitVersion`).
-- Added the standalone `textkit-standalone` artifact, embedded copies in the
-  Xebug standalone and Dream bundle, isolation/class-ownership/marker checks,
-  and the `--installed-project` one-copy gate.
+- Added the standalone `textkit` artifact, an embedded copy in the Xebug
+  bundle, isolation/class-ownership/marker checks, and the `--installed-project`
+  one-copy gate.
 - Added the field facade (`TextKitField`, `TextKitLineField`), CodeEdit backend,
   descriptor, and weak-reference field registry.
 - Added `TextKitTextMap`, `TextKitGraphemeMap`, `TextKitSpanGeometry`, and

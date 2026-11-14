@@ -1,15 +1,13 @@
-# P-005 — TextKit Package Isolation and Portability
+# P-005: TextKit Package Isolation and Portability
 
-**Status:** Proposed — M0.5 package skeleton/artifacts through M6
+**Status:** Proposed - M0.5 package skeleton/artifacts through M6
 history/debug/bridge implemented 2026-11-11; M7 host integration in progress
 **Date:** 2026-11-11
 **Owner:** TBD
 **Target:** `packages/TextKit/` as a first-class reusable package; Xebug and
-DreamEngine consume it through host bridges and assembled artifacts.
+the host engine consume it through host bridges and assembled artifacts.
 **Related:**
 - `proposals/P-004-textkit-token-field.md` (component design and public API)
-- `proposals/P-003-dual-variant-architecture.md` (dual-variant layout)
-- DreamEngine `~/Godot/Projects/DreamEngine/proposals/integration/DREAMENGINE_TEXTKIT_INTEGRATION.md`
 - `tools/assemble_addons.sh`, `tools/check_addons.sh`, `tools/test_matrix.sh`
 - `planning/package-matrix.md`
 - `docs/ARCHITECTURE.md`
@@ -23,7 +21,6 @@ TextKit is a **first-class package**, not a subdirectory of `XebugCore`:
 ```
 packages/TextKit/          pure reusable library + UI
 packages/XebugCore/        debugger core; contains only a TextKit bridge
-packages/XebugDream/       Dream adapter; contains only a Dream TextKit bridge
 ```
 
 It is assembled into three shapes:
@@ -31,11 +28,7 @@ It is assembled into three shapes:
 | Artifact | TextKit contents | Use |
 |---|---|---|
 | `dist/textkit-standalone/addons/text_kit/` | Full package | Any Godot project that wants TextKit without Xebug |
-| `dist/xebug-standalone/addons/xebug_command_console/text_kit/` | One embedded copy | Xebug users; debug fields work out of the box |
-| `dist/xebug-dream-bundle/addons/xebug_dream/internal/text_kit/` | One embedded copy | Self-contained DreamEngine install |
-
-`dist/xebug-dream-adapter/addons/xebug_dream/` contains **no** TextKit; it
-requires the Xebug core copy.
+| `dist/xebug-standalone/addons/xebug/text_kit/` | One embedded copy | Xebug users; debug fields work out of the box |
 
 This layout is chosen because:
 
@@ -87,9 +80,6 @@ packages/XebugCore/bridges/
 ├── xebug_textkit_module.gd
 ├── xebug_textkit_library_source.gd
 └── xebug_textkit_link_resolver.gd
-
-packages/XebugDream/bridges/
-└── xebug_dream_textkit_bridge.gd
 ```
 
 If a future distribution needs a host shim inside the TextKit package, put it
@@ -101,7 +91,7 @@ default remains package separation.
 Copied from P-004 §3 (the canonical contract):
 
 - **Core** (`core/`) imports only stock Godot core types. It must not import
-  `Xebug*`, `Dream*`, `Node`, `Control`, `SceneTree`, `EditorInterface`,
+  `Xebug*`, `Node`, `Control`, `SceneTree`, `EditorInterface`,
   `EditorPlugin`, `AutoloadManager`, or `@tool`.
 - **UI** (`ui/`) may import stock `Control`/`Window` types and core, but not a
   host.
@@ -145,7 +135,7 @@ dist/textkit-standalone/
 
 dist/xebug-standalone/
 └── addons/
-    └── xebug_command_console/
+    └── xebug/
         ├── ... existing core ...
         ├── text_kit/                    one embedded copy
         ├── bridges/
@@ -154,19 +144,6 @@ dist/xebug-standalone/
         │   ├── xebug_textkit_library_source.gd
         │   └── xebug_textkit_link_resolver.gd
         └── BUILD_INFO.json              includes textkit_version
-
-dist/xebug-dream-adapter/
-└── addons/
-    └── xebug_dream/
-        └── BUILD_INFO.json              no TextKit, no embedded copy
-
-dist/xebug-dream-bundle/
-└── addons/
-    └── xebug_dream/
-        ├── ... Dream shell ...
-        └── internal/
-            ├── ... Xebug core ...
-            └── text_kit/                one embedded copy
 ```
 
 ### 3.2 Install metadata
@@ -212,8 +189,7 @@ The rule has two layers:
 ### 4.1 Artifact layer
 
 - Never put TextKit in two install folders in one artifact.
-- `dream-adapter` carries none.
-- `standalone` and `dream-bundle` carry exactly one marker.
+- `standalone` carries exactly one marker.
 - The assembler writes exactly one `textkit_install.json` per artifact that
   embeds TextKit.
 
@@ -238,18 +214,16 @@ Implemented as `tools/check_addons.sh --installed-project <dir>`; the separate
 It must:
 
 - count `textkit_install.json` across the whole project and fail if `> 1`;
-- count every `text_kit/` directory (including `addons/dream_textkit/text_kit/`
-  and Xebug's embedded copy) and fail if `> 1`;
+- count every `text_kit/` directory (including Xebug's embedded copy) and fail
+  if `> 1`;
 - fail if both `addons/text_kit/` and any `*/text_kit/` nested copy exist;
-- fail if both `dream_textkit` and `xebug_dream` bridges are installed;
 - fail if `Xebug*` class names appear under `addons/text_kit/`;
-- fail if `Dream*` class names appear under `addons/text_kit/`;
 - fail if `text_kit/` contains `EditorInterface`, `EditorPlugin`, or `@tool`
   (unless an explicit editor artifact is being checked);
 - report the installed TextKit version(s), so a mismatch is visible.
 
 Run this in the test matrix as a **negative fixture**: a synthetic project with
-both `addons/text_kit/` and `addons/xebug_command_console/text_kit/` must fail.
+both `addons/text_kit/` and `addons/xebug/text_kit/` must fail.
 The shell check is fast and deterministic; the Godot duplicate-class parse
 error is a secondary sanity check, not the primary assertion.
 
@@ -258,14 +232,8 @@ error is a secondary sanity check, not the primary assertion.
 | Project shape | Allowed? |
 |---|---|
 | `addons/text_kit/` only | Yes |
-| `addons/xebug_command_console/` with embedded `text_kit/` | Yes |
-| `addons/xebug_dream/internal/` with embedded `text_kit/` | Yes |
-| `addons/xebug_command_console/` + `addons/text_kit/` | No |
-| `addons/xebug_dream/` adapter + `addons/xebug_command_console/` with TextKit | Yes (one copy) |
-| `addons/xebug_dream/` adapter without a core copy | No (TextKit absent; Dream fields fall back or disable) |
-| `addons/dream_textkit/` with vendored `text_kit/` only | Yes |
-| `addons/dream_textkit/` + `addons/xebug_command_console/` with TextKit | No (two copies and two bridges) |
-| `addons/dream_textkit/` + `addons/xebug_dream/` bridge | No (two bridges) |
+| `addons/xebug/` with embedded `text_kit/` | Yes |
+| `addons/xebug/` + `addons/text_kit/` | No |
 | Two different versions of `addons/text_kit/` | No |
 
 ---
@@ -315,10 +283,8 @@ shape as the assembler's existing `write_json()` helper. Embedded copies rewrite
 `res://addons/text_kit/` in `tests/` to the embedded path so the self-contained
 runner works.
 
-Add `copy_textkit "$dest/text_kit" "standalone" "res://addons/xebug_command_console/text_kit/"`
-to `assemble_standalone()` and
-`copy_textkit "$internal/text_kit" "dream-bundle" "res://addons/xebug_dream/internal/text_kit/"`
-to `assemble_dream_bundle()`. Do **not** call it from `assemble_dream_adapter()`.
+Add `copy_textkit "$dest/text_kit" "standalone" "res://addons/xebug/text_kit/"`
+to `assemble_standalone()`.
 
 Add a new artifact target:
 
@@ -339,13 +305,13 @@ Also copy `packages/XebugCore/bridges/` into the Xebug artifacts so
 `XebugTextKitBridge` ships with the console. The bridge must be excluded when
 TextKit is stripped; the release-fallback build removes both.
 
-`BUILD_INFO.json` gains `textkit_version` for standalone and dream-bundle.
+`BUILD_INFO.json` gains `textkit_version` for standalone.
 
 ### 5.2 `tools/check_addons.sh`
 
 Current behavior: it checks duplicate `class_name` and `.uid` **within one
-artifact**, literal `res://addons/xebug_command_console` paths, Dream leaks in
-the standalone artifact, and core markers. It ignores unknown `dist/*`
+artifact**, literal `res://addons/xebug` paths, and core markers. It ignores
+unknown `dist/*`
 directories. It does not enforce a cross-artifact or installed-project
 one-copy rule.
 
@@ -353,18 +319,16 @@ Add:
 
 1. `xebug-textkit` (or `textkit-standalone`) to the artifact case list.
 2. `check_textkit_isolation` on `dist/textkit-standalone/addons/text_kit`:
-   - no `\bXebug[A-Z]` or `\bDream[A-Z]`;
+   - no `\bXebug[A-Z]`;
    - no `AutoloadManager`;
    - no `EditorInterface`, `EditorPlugin`, `@tool`;
-   - no `res://addons/xebug_command_console`.
+   - no `res://addons/xebug`.
 3. `check_class_ownership`:
    - every `TextKit*` `class_name` is under a `text_kit` directory;
-   - `Xebug*` does not appear under `text_kit/`;
-   - `Dream*` does not appear in the standalone or TextKit-only artifact.
+   - `Xebug*` does not appear under `text_kit/`.
 4. `check_textkit_markers`:
-   - exactly one `textkit_install.json` for `standalone`, `dream-bundle`, and
-     `textkit-standalone`;
-   - zero for `dream-adapter`.
+   - exactly one `textkit_install.json` for `standalone` and
+     `textkit-standalone`.
 5. `check_addons.sh --installed-project <dir>` as described in §4.2.
 
 `check_textkit_isolation` must not false-positive on comments or docs that
@@ -373,7 +337,7 @@ mention Xebug in prose. Apply it to `*.gd` and `*.tscn`, not `*.md`.
 ### 5.3 `tools/test_matrix.sh`
 
 Current behavior: the test runner is flat and scans
-`res://addons/xebug_command_console/tests/`. A standalone TextKit artifact has
+`res://addons/xebug/tests/`. A standalone TextKit artifact has
 no console and therefore no default runner.
 
 Add:
@@ -383,8 +347,6 @@ Add:
 | `textkit-standalone` | Import `dist/textkit-standalone/addons/text_kit`; run its own `tests/test_runner.tscn`; isolation grep |
 | `standalone` | Existing Xebug suite; also run `xebug_textkit_module_test.gd`; TextKit bundled |
 | `xebug-no-textkit` | Build a fixture with the bridge and TextKit removed; host fallback must parse and run |
-| `dream-bundle` | Existing bundle checks; TextKit test runner; one marker |
-| `dream-adapter` | Existing adapter checks; no TextKit copy |
 | `duplicate-textkit` (negative) | `check_addons.sh --installed-project` must exit non-zero |
 | `editor-import` | `godot --headless --editor --path` import plus runtime parse |
 
@@ -424,17 +386,16 @@ The bridge may be typed against TextKit because it ships only in artifacts where
 TextKit is present. The release-fallback build removes the bridge and the
 `text_kit/` copy together.
 
-### 6.2 Dream bridge
+### 6.2 Host bridge
 
-`packages/XebugDream/bridges/xebug_dream_textkit_bridge.gd` (or the separate
-DreamEngine plugin from the integration proposal):
+A host engine plugin's bridge (or the bridge shipped in its package):
 
-- imports TextKit + Dream types;
-- registers Dream libraries/validators/link resolvers and the `textkit`
+- imports TextKit + host types;
+- registers host libraries/validators/link resolvers and the `textkit`
   capability;
-- is optional; Dream content tools fall back to `LineEdit` when absent;
-- is mutually exclusive with the standalone `dream_textkit` plugin; install one
-  host path, never both.
+- is optional; host content tools fall back to `LineEdit` when absent;
+- is mutually exclusive with a standalone host plugin; install one host path,
+  never both.
 
 ### 6.3 Registration protocol
 
@@ -512,9 +473,8 @@ Versioning:
 |---|---|
 | Manual copy of `addons/text_kit/` | Primary; matches the workspace's copy-vendoring model |
 | Xebug project bundle | Default for Xebug users; use the bundled copy, do not add a second |
-| DreamEngine adapter/plugin | Use the standalone `dream_textkit` (vendors once) **or** the `xebug_dream` bridge (Xebug bundle); never both. Record the pin in `VENDOR.md`. |
 | Asset Library | Publish the standalone zip; no `plugin.cfg` is required for a library |
-| Git submodule | Do not use; consistent with DreamEngine's copy/vendor decisions |
+| Git submodule | Do not use; consistent with the project's copy/vendor decisions |
 
 External projects should pin the source commit in their own `VENDOR.md` or
 equivalent and re-copy from `dist/textkit-standalone` rather than hand-editing
@@ -544,13 +504,11 @@ data migration.
 
 ## 10. Tests and acceptance criteria
 
-- `packages/TextKit/tests/` passes headless with no Xebug/Dream/editor.
+- `packages/TextKit/tests/` passes headless with no Xebug/editor.
 - `dist/textkit-standalone` imports and parses with only itself installed.
 - Isolation grep finds no host references.
 - `xebug-standalone` includes exactly one `textkit_install.json` and one
   `text_kit/` copy.
-- `xebug-dream-bundle` includes exactly one copy.
-- `xebug-dream-adapter` includes none.
 - `xebug-no-textkit` fixture parses and the host fallback works.
 - `duplicate-textkit` fixture fails `check_project.sh`.
 - `xebug.capabilities` reports `textkit_version` and `textkit_install`.
@@ -586,14 +544,10 @@ data migration.
 3. Should TextKit ship a small editor preset panel later? If yes, that is a
    separate `text_kit_editor` artifact and proposal; the library artifact stays
    `plugin.cfg`-free.
-4. **Resolved:** the standalone `dream_textkit` plugin is for non-Xebug Dream
-   projects; the `packages/XebugDream` bridge is for Xebug users. They are
-   mutually exclusive (one copy, one bridge), and the integration proposal's
-   one-copy/one-bridge gate enforces it.
 
 ---
 
-## Appendix A — Assembled standalone tree
+## Appendix A: Assembled standalone tree
 
 ```
 dist/textkit-standalone/addons/text_kit/
@@ -622,7 +576,7 @@ dist/textkit-standalone/addons/text_kit/
 └── LICENSE
 ```
 
-## Appendix B — Check command examples
+## Appendix B: Check command examples
 
 ```bash
 # Build everything
@@ -638,45 +592,23 @@ tools/check_addons.sh --installed-project /path/to/game
 tools/test_matrix.sh
 ```
 
-## Appendix C — One-copy examples
+## Appendix C: One-copy examples
 
 Allowed:
 
 ```
 game/addons/text_kit/                                  (standalone)
-game/addons/xebug_command_console/text_kit/            (bundled)
-game/addons/xebug_dream/internal/text_kit/             (bundle)
-game/addons/xebug_dream/ + game/addons/xebug_command_console/text_kit/
+game/addons/xebug/text_kit/            (bundled)
 ```
 
 Rejected:
 
 ```
-game/addons/text_kit/ + game/addons/xebug_command_console/text_kit/
-game/addons/xebug_command_console/text_kit/ + game/addons/xebug_dream/internal/text_kit/
+game/addons/text_kit/ + game/addons/xebug/text_kit/
 game/addons/text_kit_v1/ + game/addons/text_kit_v2/
 ```
 
-## Appendix D — Relationship to P-003
-
-P-003 describes the dual-variant architecture (`XebugCore` + standalone/Dream
-shells). P-005 adds a third shared package and must update P-003's source layout
-and dependency diagram when implemented:
-
-```
-Godot 4.7
-  ▲
-TextKit (pure)
-  ▲            ▲
-XebugCore    Dream plugin
-  ▲
-Xebug / XebugDream
-```
-
-P-003's rule "if it touches a `Dream*` type, it belongs in `XebugDream`" still
-holds: the Dream TextKit bridge is host code, not TextKit core.
-
-## Appendix E — Relationship to package-matrix.md
+## Appendix E: Relationship to package-matrix.md
 
 `planning/package-matrix.md` currently lists `Xebug` as the package and
 `AutoloadManager`/`Xedats` as optional companions. When TextKit ships, add it as

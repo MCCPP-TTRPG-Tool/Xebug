@@ -1,18 +1,18 @@
 ## Expression-appropriate input filter for Xebug TextKit fields.
 ##
-## Bridges the canonical [TextKitInputFilter] — **one** copy, in the vendored
-## TextKit core — into the always-loaded Xebug field factory. There is no second
+## Bridges the canonical [TextKitInputFilter]: **one** copy, in the vendored
+## TextKit core: into the always-loaded Xebug field factory. There is no second
 ## `text_kit/` and no second filter algorithm: if the shared core filter changes,
 ## this bridge follows for free.
 ##
 ## Policy: narrow and expression-appropriate. The single-line breakpoint
 ## condition and watch expression block C0/C1 control characters, tabs, and
 ## newlines; operators, identifiers, strings, numbers, and parentheses are left
-## alone. Commit/validation is unchanged — the expression validator still runs,
+## alone. Commit/validation is unchanged: the expression validator still runs,
 ## and this filter never replaces it.
 ##
 ## Undo grouping limit (row 3 of the repro): the control schedules its user
-## `text_changed` late, so the corrective edit is a *separate* undo action — one
+## `text_changed` late, so the corrective edit is a *separate* undo action: one
 ## undo restores the blocked run. This is an engine limitation proven not
 ## GDScript-fixable; see `docs/designs/smart-text-field-input-filter-repro.md`.
 class_name XebugTextKitInputFilter

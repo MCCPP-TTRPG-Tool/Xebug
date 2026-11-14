@@ -1,9 +1,9 @@
-# Xebug — Runtime Debug Console v1.1.0
+# Xebug: Runtime Debug Console v1.1.0
 
-Standalone, zero-dependency Godot 4 runtime command console with an in-game overlay UI
-and a suite of companion debug tools.
+Zero-dependency Godot 4 runtime debug console with an in-game overlay UI
+and a suite of companion tools.
 
-**Package name:** `Xebug - XenoLoaf Debug Console`
+**Package name:** `Xebug`
 **Runtime singleton:** `XebugConsole`
 **Version:** 1.1.0
 
@@ -11,7 +11,7 @@ and a suite of companion debug tools.
 
 ## Runtime model
 
-`XebugConsole` is a lazy self-managing singleton — no autoload or project settings
+`XebugConsole` is a lazy self-managing singleton: no autoload or project settings
 entry required. Call `XebugConsole.instance()` from any script to initialize it.
 The singleton attaches to the active scene tree root and stays alive until the
 scene tree is freed.
@@ -20,8 +20,8 @@ scene tree is freed.
 
 ## Setup
 
-1. Build the standalone artifact: `tools/assemble_addons.sh standalone`.
-2. Copy `dist/xebug-standalone/addons/xebug_command_console/` into your project's `addons/` directory.
+1. Build the release artifact: `tools/assemble_addons.sh xebug`.
+2. Copy `dist/xebug/addons/xebug/` into your project's `addons/` directory.
 3. Enable the plugin in **Project → Project Settings → Plugins**.
 4. The plugin auto-registers the `DEBUG_CONSOLE` input action (default key: backtick `` ` ``). No manual Input Map setup is required.
 5. Call `XebugConsole.instance()` from any script to initialize.
@@ -72,6 +72,7 @@ console blocks input.
 | `history.clear` | Clears command history (memory + persisted) |
 | `search <regex>` | Filters output buffer with a regex pattern |
 | `search.clear` | Clears the output filter |
+| `modules [module_name]` | Lists registered modules and their commands |
 | `providers` | Lists registered providers and their command counts |
 
 ---
@@ -109,9 +110,9 @@ The `signal.viz.*` commands are unchanged. See
 | `set_max_output_lines(n)` | 80 | Rolling output buffer cap |
 | `set_max_history_items(n)` | 64 | Command history cap |
 | `set_console_layer(n)` | 300 | CanvasLayer overlay layer |
-| `set_console_theme(theme)` | — | Custom `Theme` for the console panel |
-| `set_panel_color(color)` | — | Override panel background color |
-| `set_output_font(font)` | — | Override output label font |
+| `set_console_theme(theme)` | - | Custom `Theme` for the console panel |
+| `set_panel_color(color)` | - | Override panel background color |
+| `set_output_font(font)` | - | Override output label font |
 
 Output lines are truncated at 4096 characters. Console panel uses percentage-based
 anchors (2%–98% width, 4%–44% height) and adapts to any resolution.
@@ -165,7 +166,7 @@ Debugging guide: [`../../docs/DEBUGGING.md`](../../docs/DEBUGGING.md)
 
 ## Tests
 
-274 tests across 30 suites, run via `test_runner.tscn`:
+300 tests across 36 suites, run via `test_runner.tscn`:
 
 | Suite | Coverage |
 |-------|----------|
@@ -198,12 +199,18 @@ Debugging guide: [`../../docs/DEBUGGING.md`](../../docs/DEBUGGING.md)
 | `debug_tooling_test.gd` | Eval, watches, property watchpoints, breakpoint store, inspect.set/undo |
 | `debug_ui_test.gd` | Context resolution, palette index/filter, workspace instantiation, overlay toggle |
 | `remote_channel_test.gd` | Editor-bridge exec/session/eval/ping request handling |
-| `debug_bridge_test.gd` | Optional DreamEngine pause-pump action map (skips on stock Godot) |
+| `xebug_command_fuzzy_test.gd` | Deterministic fuzzy ranking for the shared command helper |
+| `xebug_command_palette_fuzzy_test.gd` | Deterministic fuzzy ranking for the command palette |
+| `xebug_text_field_factory_test.gd` | Host field facade and `LineEdit` fallback |
+| `xebug_textkit_expression_test.gd` | Smart-field host, expression tokenizer/validator, and fallback |
+| `xebug_textkit_input_filter_test.gd` | Expression-field input filter: attach and allow/block composition |
+| `xebug_textkit_module_test.gd` | TextKit bridge lifecycle across present/absent builds |
+| `xebug_textkit_suggestion_controller_test.gd` | Console suggestion controller |
 
 **Run headless:**
 
 ```
-godot --path <project> --headless res://addons/xebug_command_console/tests/test_runner.tscn
+godot --path <project> --headless res://addons/xebug/tests/test_runner.tscn
 ```
 
 ---

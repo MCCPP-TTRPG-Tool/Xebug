@@ -1,6 +1,6 @@
 # Xebug Modules
 
-Drop a `.gd` file in this directory that extends `XebugModule` and it will be auto-discovered when XebugConsole initializes — no manual wiring required.
+Drop a `.gd` file in this directory that extends `XebugModule` and it will be auto-discovered when XebugConsole initializes - no manual wiring required.
 
 ## Creating a Module
 

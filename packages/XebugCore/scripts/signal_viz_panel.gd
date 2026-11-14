@@ -736,7 +736,7 @@ func _row_signal_line(
 	path: String
 ) -> String:
 	var line: int = int(entry.get("line", 0))
-	return "%s — %s @ %s:%d" % [_escape(signal_name), label, _escape(path), line]
+	return "%s - %s @ %s:%d" % [_escape(signal_name), label, _escape(path), line]
 
 
 func _location_text(entry: Dictionary, label: String, target: String) -> String:

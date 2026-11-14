@@ -595,7 +595,7 @@ func _cmd_break_status(_args: PackedStringArray) -> Dictionary:
 
 
 func _cmd_debug_status(_args: PackedStringArray) -> Dictionary:
-	var bridge: Object = _dream_provider()
+	var bridge: Object = _engine_provider()
 	var has_bridge: bool = bridge != null and bridge.has_method("has_debug_bridge") and bool(bridge.call("has_debug_bridge"))
 	var paused: bool = has_bridge and bool(bridge.call("is_debug_paused"))
 	var data: Dictionary = {
@@ -626,7 +626,7 @@ func _cmd_debug_status(_args: PackedStringArray) -> Dictionary:
 func _cmd_debug_pause(_args: PackedStringArray) -> Dictionary:
 	if not _engine_active():
 		return _err("debug.pause", "No active engine debugger. Launch from the editor with remote debug.")
-	var bridge: Object = _dream_provider()
+	var bridge: Object = _engine_provider()
 	if bridge != null and bridge.has_method("is_debug_paused") and bool(bridge.call("is_debug_paused")):
 		return {"ok": true, "command": "debug.pause", "message": "Already paused in the debug loop."}
 	EngineDebugger.debug(true, false)
@@ -638,7 +638,7 @@ func _cmd_debug_resume(_args: PackedStringArray) -> Dictionary:
 		return _err("debug.resume", "No active engine debugger.")
 	EngineDebugger.set_lines_left(-1)
 	EngineDebugger.set_depth(-1)
-	var queued: bool = _request_dream_action("continue")
+	var queued: bool = _request_engine_action("continue")
 	return {
 		"ok": true,
 		"command": "debug.resume",
@@ -669,7 +669,7 @@ func _cmd_debug_run_to(args: PackedStringArray) -> Dictionary:
 	EngineDebugger.set_breakpoint_temporary(line, source, true)
 	EngineDebugger.set_lines_left(-1)
 	EngineDebugger.set_depth(-1)
-	var queued: bool = _request_dream_action("continue")
+	var queued: bool = _request_engine_action("continue")
 	return {
 		"ok": true,
 		"command": "debug.run_to",
@@ -835,7 +835,7 @@ func _arm_step(p_command: String, p_depth: int, p_action: String) -> Dictionary:
 		return _err(p_command, "No active engine debugger. The editor must attach before stepping.")
 	EngineDebugger.set_depth(p_depth)
 	EngineDebugger.set_lines_left(1)
-	var queued: bool = _request_dream_action(p_action)
+	var queued: bool = _request_engine_action(p_action)
 	return {
 		"ok": true,
 		"command": p_command,
@@ -854,18 +854,18 @@ func process_debug_actions() -> void:
 		_ui_overlay.get_workspace().refresh()
 
 
-func _request_dream_action(p_action: String) -> bool:
-	var provider: Object = _dream_provider()
+func _request_engine_action(p_action: String) -> bool:
+	var provider: Object = _engine_provider()
 	if provider == null or not provider.has_method("request_debug_action"):
 		return false
 	return bool(provider.call("request_debug_action", p_action))
 
 
-func _dream_provider() -> Object:
+func _engine_provider() -> Object:
 	var console: XebugConsole = XebugConsole.peek_instance()
 	if console == null:
 		return null
-	return console.get_provider("dream")
+	return console.get_provider("engine")
 
 
 # ── Debug workspace UI ───────────────────────────────────────────────

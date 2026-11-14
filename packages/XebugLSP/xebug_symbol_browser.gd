@@ -4,7 +4,7 @@
 ## currently focused script.  Includes a search filter, kind labels,
 ## and click-to-navigate support.
 ##
-## Does [b]not[/b] own an LSP client — call [method refresh] with one.
+## Does [b]not[/b] own an LSP client: call [method refresh] with one.
 class_name XebugSymbolBrowser
 extends VBoxContainer
 

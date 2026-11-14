@@ -6,7 +6,7 @@
 extends Node
 
 
-const LAYOUT_PATH: String = "res://addons/xebug_command_console/scripts/signal_viz_layout.gd"
+const LAYOUT_PATH: String = "res://addons/xebug/scripts/signal_viz_layout.gd"
 
 
 class FakeModel extends RefCounted:

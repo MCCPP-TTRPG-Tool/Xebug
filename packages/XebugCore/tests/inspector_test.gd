@@ -8,7 +8,7 @@ func _init_inspector() -> void:
 	for child: Node in tree.root.get_children():
 		if child.name == "XebugInspector":
 			return
-	var script: GDScript = load("res://addons/xebug_command_console/xebug_inspector.gd")
+	var script: GDScript = load("res://addons/xebug/xebug_inspector.gd")
 	if script == null:
 		return
 	var inspector = script.new()

@@ -8,4 +8,4 @@ config/features=PackedStringArray("4.7")
 
 [editor_plugins]
 
-enabled=PackedStringArray("res://addons/xebug_command_console/plugin.cfg")
+enabled=PackedStringArray("res://addons/xebug/plugin.cfg")

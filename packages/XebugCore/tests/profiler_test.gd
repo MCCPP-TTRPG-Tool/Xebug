@@ -8,7 +8,7 @@ func _init_profiler() -> void:
 	for child: Node in tree.root.get_children():
 		if child.name == "XebugProfiler":
 			return
-	var script = load("res://addons/xebug_command_console/xebug_profiler.gd")
+	var script = load("res://addons/xebug/xebug_profiler.gd")
 	if script == null:
 		return
 	var profiler = script.new()

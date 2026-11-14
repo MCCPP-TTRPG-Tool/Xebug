@@ -7,7 +7,7 @@
 extends Node
 
 
-const CONTROLLER_PATH: String = "res://addons/xebug_command_console/scripts/signal_watch_controller.gd"
+const CONTROLLER_PATH: String = "res://addons/xebug/scripts/signal_watch_controller.gd"
 const LOG_CAP: int = 200
 
 

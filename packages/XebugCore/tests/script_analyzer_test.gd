@@ -1,7 +1,7 @@
 ## Tests for XebugScriptAnalyzer commands.
 extends Node
 
-const TEST_SCRIPT_PATH: String = "res://addons/xebug_command_console/xebug_console.gd"
+const TEST_SCRIPT_PATH: String = "res://addons/xebug/xebug_console.gd"
 
 func _init_analyzer() -> void:
 	var tree: SceneTree = Engine.get_main_loop() as SceneTree
@@ -10,7 +10,7 @@ func _init_analyzer() -> void:
 	for child: Node in tree.root.get_children():
 		if child.name == "XebugScriptAnalyzer":
 			return
-	var script = load("res://addons/xebug_command_console/xebug_script_analyzer.gd")
+	var script = load("res://addons/xebug/xebug_script_analyzer.gd")
 	if script == null:
 		return
 	var analyzer = script.new()

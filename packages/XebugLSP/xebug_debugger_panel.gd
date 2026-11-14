@@ -4,7 +4,7 @@
 ## and a scrolling output log of [code]print()[/code] calls from the
 ## debugged game.  All controls are disabled when no debug session is active.
 ##
-## Does [b]not[/b] own a debug client — the plugin bridges user actions
+## Does [b]not[/b] own a debug client: the plugin bridges user actions
 ## and feeds data via the public API methods.
 class_name XebugDebuggerPanel
 extends VBoxContainer

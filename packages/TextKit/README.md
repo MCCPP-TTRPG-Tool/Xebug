@@ -4,7 +4,7 @@ TextKit is a reusable, token-aware text-input library for Godot 4.7. The raw
 string is the source of truth; tokens, gaps, diagnostics, and edit plans are
 derived from it.
 
-**Status:** M7 in progress — M0–M6 complete plus the Xebug breakpoint/watch
+**Status:** M7 in progress - M0–M6 complete plus the Xebug breakpoint/watch
 consumer and the config-driven host factory/fallback. Creatical project
 integration and console input remain.
 
@@ -17,7 +17,7 @@ addons/text_kit/
 ```
 
 Xebug bundles one TextKit copy at
-`addons/xebug_command_console/text_kit/`. Install **at most one** copy per
+`addons/xebug/text_kit/`. Install **at most one** copy per
 project: two copies produce duplicate `TextKit*` global classes.
 
 ## Quick start
@@ -204,10 +204,9 @@ CodeEdit completion and symbol lookup are disabled so TextKit owns suggestions.
 ## Packaging
 
 `tools/assemble_addons.sh textkit` builds
-`dist/textkit-standalone/addons/text_kit/`. The Xebug standalone embeds one copy
-at `text_kit/`; the Dream bundle embeds one under `internal/text_kit/`; the Dream
-adapter carries none. `tools/check_addons.sh` enforces isolation and marker
-counts, and `--installed-project <dir>` rejects a project with two copies.
+`dist/textkit/addons/text_kit/`. The Xebug bundle embeds one copy at
+`text_kit/`. `tools/check_addons.sh` enforces isolation and marker counts, and
+`--installed-project <dir>` rejects a project with two copies.
 
 ## Tests
 
@@ -217,7 +216,7 @@ From the Xebug repository:
 tools/test_textkit.sh
 ```
 
-The suite is headless and has no Xebug or DreamEngine dependency. It currently
+The suite is headless and has no Xebug or engine dependency. It currently
 runs 229 tests.
 
 ## Supported versions

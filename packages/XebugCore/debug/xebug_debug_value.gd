@@ -17,7 +17,7 @@ var children: Array[XebugDebugValue] = []
 var editable: bool = false
 ## Error text when evaluation failed; empty when successful.
 var error: String = ""
-## Provider id that produced the value (e.g. "runtime", "dream").
+## Provider id that produced the value (e.g. "runtime", "game").
 var source: String = "runtime"
 
 

@@ -6,7 +6,7 @@
 class_name XebugProviderManifest
 extends Resource
 
-## Stable provider id (e.g. &"dream").
+## Stable provider id (e.g. &"mygame").
 @export var provider_id: StringName = &""
 ## Script implementing `is_available() -> bool` and `register(console) -> void`.
 @export var provider_script: GDScript = null

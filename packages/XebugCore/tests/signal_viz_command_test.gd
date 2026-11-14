@@ -102,7 +102,7 @@ func test_signal_viz_focus_row_and_hub() -> Dictionary:
 	if console == null:
 		return {"ok": false, "message": "console unavailable"}
 	var row_result: Dictionary = console.execute_command(
-		"signal.viz.focus res://addons/xebug_command_console/scripts/signal_viz_canvas.gd"
+		"signal.viz.focus res://addons/xebug/scripts/signal_viz_canvas.gd"
 	)
 	if not bool(row_result.get("ok", false)):
 		return {"ok": false, "message": "row focus failed: %s" % row_result.get("message", "")}

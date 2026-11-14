@@ -1,6 +1,6 @@
-# P-001 — Signal Visualizer Repair
+# P-001: Signal Visualizer Repair
 
-**Status:** Superseded (2026-11-11) — repair-only scope closed by the SignalViz v1.0 redesign. The v1.0 work absorbs and extends the fixes below; see `planning/Xebug_SignalViz/REDESIGN_V1.0.md` and `docs/SIGNAL_VISUALIZER.md`.
+**Status:** Superseded (2026-11-11): repair-only scope closed by the SignalViz v1.0 redesign. The v1.0 work absorbs and extends the fixes below; see `planning/Xebug_SignalViz/REDESIGN_V1.0.md` and `docs/SIGNAL_VISUALIZER.md`.
 **Date:** 2026-11-07
 **Owner:** TBD
 **Target repository:** `~/Godot/Tools/xebug_master/Xebug` (`packages/Xebug/`)
@@ -10,8 +10,6 @@
 - `~/Godot/Tools/xebug_master/planning/Xebug_SignalViz/docs/VISUAL_ARCHITECTURE.md` (historical design intent)
 - `~/Godot/Tools/xebug_master/planning/Xebug_SignalViz/docs/XEBUG_PROPOSAL.md` (handoff proposal)
 - `~/Godot/Tools/xebug_master/planning/BACKLOG.md`, `WORKFLOW.md`, `XEBUG_UPDATE.md`
-- DreamEngine `docs/REVIEW_2026-10-24.md` §A3 (rename-sweep string damage)
-- DreamEngine `engine/VENDOR.md` (vendoring + sync procedure)
 
 ---
 
@@ -21,8 +19,8 @@ The **console side** of the Signal Visualizer works: `signal.audit`, `signal.orp
 `signal.verify`, `signal.list`, `signal.scan`, `signal.watch`, `signal.watching`, and
 `signal.viz` all run and return the expected `{ok, command, message}` contract.
 
-The **canvas side** — the zoomable filesystem tree + signal-hub + arrow graph that is
-the whole point of the feature — is broken in four independent ways:
+The **canvas side**: the zoomable filesystem tree + signal-hub + arrow graph that is
+the whole point of the feature - is broken in four independent ways:
 
 1. It never applies its zoom/pan transform, so the view is static.
 2. It never draws any arrows, because the tree stores paths under a different key than
@@ -32,7 +30,7 @@ the whole point of the feature — is broken in four independent ways:
 4. Zoom anchoring is mathematically wrong and mixes global/local coordinates.
 
 This proposal asks for approval to repair the canvas in the **master** repository, then
-re-sync the vendored copies. It is scoped to correctness of the existing design — it
+re-sync the vendored copies. It is scoped to correctness of the existing design - it
 does **not** propose the deferred UX/visual overhaul (Phase 7), tree-sitter parsing, or
 any new dependency.
 
@@ -47,9 +45,8 @@ strings in §4.6.
 | Copy | Path | Notes |
 |---|---|---|
 | **Master (fix here)** | `~/Godot/Tools/xebug_master/Xebug/packages/Xebug/` | git repo, `fe1baf8` per `VENDOR.md` |
-| Vendored (engine) | `<DreamEngine>/engine/addons/xebug_command_console/` | target of `engine/VENDOR.md` |
 | Workshop | `~/Godot/Tools/Workshop/addons/Xebug/` | older/diverged copy |
-| GUIxToolkit | `~/Godot/Tools/guixtoolkit_master/GUIxToolkit-Standalone/addons/xebug_command_console/` | |
+| GUIxToolkit | `~/Godot/Tools/guixtoolkit_master/GUIxToolkit-Standalone/addons/xebug/` | |
 | Planning standalone | `~/Godot/Tools/xebug_master/planning/Xebug_SignalViz/` | test project + design docs |
 
 ### Files involved (in `packages/Xebug/`)
@@ -97,7 +94,7 @@ dock and the runtime `signal.viz` overlay:
       broken = red, orphaned = yellow.
 - [ ] File/folder icons render visibly (no tofu / blank boxes).
 - [ ] The overlay open/close toggles the canvas, not just the text panel.
-- [ ] No `"DreamFERRED"` or `"DreamSave"` strings remain anywhere.
+- [ ] No rename-sweep string artifacts remain anywhere.
 - [ ] `signal.audit`, `signal.orphans`, `signal.verify` behaviour is unchanged.
 - [ ] `godot --headless --check-only` is clean for all five files, and
       `godot --headless --quit` on the engine harness prints no `SCRIPT ERROR` /
@@ -110,7 +107,7 @@ dock and the runtime `signal.viz` overlay:
 
 Severity: **H** = feature broken, **M** = visibly wrong, **L** = cosmetic/minor.
 
-### 4.1 — H — Zoom/pan never affect rendering
+### 4.1: H - Zoom/pan never affect rendering
 
 `signal_viz_canvas.gd:164` `_draw()` draws everything in world coordinates and never
 calls `draw_set_transform(...)`. The wheel handler and middle-drag mutate `_zoom` and
@@ -132,7 +129,7 @@ func _draw() -> void:
 	_draw_selection_outline()
 ```
 
-### 4.2 — H — Arrows never render (path-key mismatch)
+### 4.2: H - Arrows never render (path-key mismatch)
 
 Both tree builders store a file leaf's `path` as `"<type>:<res:// path>"`:
 
@@ -152,7 +149,7 @@ the existing `file_type` field. If an opaque unique key is still wanted, add a s
 `"key"` field; do not overload `path`. Apply to both builders. (Optionally have the
 plugin reuse the module's builder to remove the duplication.)
 
-### 4.3 — M — Icons render as tofu
+### 4.3: M - Icons render as tofu
 
 `signal_viz_canvas.gd:82-95` returns FontAwesome private-use codepoints (`\uf07b`,
 `\uf07c`, `\uf1c9`, `\uf1b2`, `\uf15b`) which are then drawn with `SystemFont.new()`
@@ -162,13 +159,13 @@ plugin reuse the module's builder to remove the duplication.)
 - (a) draw simple vector icons with `draw_rect`/`draw_line`/`draw_polygon` (matches the
   Phase 7 "custom-drawn icons" intent; no asset, no dependency), or
 - (b) use ASCII/`[*]` text tags, or
-- (c) bundle a FontAwesome `.ttf` and load it once (adds an asset + licence to track —
+- (c) bundle a FontAwesome `.ttf` and load it once (adds an asset + licence to track -
   not preferred given the zero-dependency goal).
 
 Additionally cache the font once (`var _font: Font = ThemeDB.fallback_font`) instead of
 allocating `SystemFont.new()` on every glyph of every row on every redraw.
 
-### 4.4 — M — Zoom anchoring is wrong, and coordinates are mixed
+### 4.4: M - Zoom anchoring is wrong, and coordinates are mixed
 
 `signal_viz_canvas.gd:326-332`:
 
@@ -196,7 +193,7 @@ func _zoom_at(screen_point: Vector2, target_zoom: float) -> void:
 
 and use `event.position` (local) consistently in `_gui_input`.
 
-### 4.5 — L/M — Overlay toggle does not show the canvas
+### 4.5: L/M: Overlay toggle does not show the canvas
 
 `modules/xebug_signal_viz.gd:199` `_set_viz_open()` toggles `_viz_layer` but not the
 `CanvasLayer` that holds `_viz_canvas` (built at `:183-193`, hidden). Only `_cmd_viz`
@@ -206,19 +203,16 @@ leaves the canvas state inconsistent.
 **Fix:** keep a member reference to the canvas layer and toggle it in `_set_viz_open()`;
 make `_cmd_viz` call `_set_viz_open()` so both paths share state.
 
-### 4.6 — L — Rename-sweep string corruption (vendored copies only)
+### 4.6: L - Rename-sweep string corruption (vendored copies only)
 
-These are Dream-rename artifacts present only in the vendored copies; master is clean:
+These are rename-sweep artifacts present only in the vendored copies; master is clean.
 
-- `modules/xebug_signal_viz.gd:291` — `"DreamFERRED"` should be `"DEFERRED"`.
-- `xebug_console_plugin.gd` — `"DreamSave"` should be `"Save"` (two occurrences).
+Fixing in master and re-syncing resolves them; if a vendored copy is patched directly
+instead, restore the correct strings.
 
-Fixing in master and re-syncing resolves these; if the vendored copy is patched directly
-instead, restore these three strings.
+### 4.7: L - Minor cleanups
 
-### 4.7 — L — Minor cleanups
-
-- `modules/xebug_signal_viz.gd:946-947` — dead loop (`for sig_name … : pass`); remove.
+- `modules/xebug_signal_viz.gd:946-947`: dead loop (`for sig_name … : pass`); remove.
 - `_draw_tree_lines` (`signal_viz_canvas.gd:234-268`) draws both a horizontal line and a
   box-drawing glyph elbow; keep one.
 - `_estimate_text_width` (`:419`) is a rough multiplier used for the "N sig / N conn"
@@ -254,7 +248,7 @@ No new dependencies. No change to the command result contract.
    type:"gdscript", connections:[{signal_name:"tick"}], declared:[{signal_name:"tick"}]}]`;
    assert the built tree leaf `path == "res://a.gd"` and `_file_anchors` contains it, and
    that `_build_arrow_routes()` appends at least one arrow.
-4. **String hygiene:** grep gate that no `"DreamFERRED"` / `"DreamSave"` exists.
+4. **String hygiene:** grep gate that no rename-sweep artifacts exist.
 
 ### Manual / integration
 
@@ -264,12 +258,12 @@ No new dependencies. No change to the command result contract.
 3. Run `signal.viz` in the runtime console and confirm the overlay toggles the canvas.
 4. Re-run `signal.audit` / `signal.orphans` / `signal.verify`; confirm unchanged output.
 
-### Compile gates (per Xebug `AGENTS.md` and DreamEngine `AGENTS.md`)
+### Compile gates (per Xebug `AGENTS.md`)
 
 ```
-godot --headless --check-only --path <project> --script res://addons/xebug_command_console/scripts/signal_viz_canvas.gd
-godot --headless --check-only --path <project> --script res://addons/xebug_command_console/modules/xebug_signal_viz.gd
-godot --headless --check-only --path <project> --script res://addons/xebug_command_console/xebug_console_plugin.gd
+godot --headless --check-only --path <project> --script res://addons/xebug/scripts/signal_viz_canvas.gd
+godot --headless --check-only --path <project> --script res://addons/xebug/modules/xebug_signal_viz.gd
+godot --headless --check-only --path <project> --script res://addons/xebug/xebug_console_plugin.gd
 godot --headless --quit --path <project>
 ```
 
@@ -300,16 +294,13 @@ Original questions retained for context:
 
 1. Fix in the master repo: `~/Godot/Tools/xebug_master/Xebug/packages/Xebug/`.
 2. Compile-check against a project with Xebug installed.
-3. Re-sync the vendored copies using the procedure in DreamEngine `engine/VENDOR.md`
-   (`rsync` from master), targeting:
-   - `<DreamEngine>/engine/addons/xebug_command_console/`
+3. Re-sync the vendored copies (`rsync` from master), targeting:
    - `~/Godot/Tools/Workshop/addons/Xebug/`
-   - `~/Godot/Tools/guixtoolkit_master/GUIxToolkit-Standalone/addons/xebug_command_console/`
+   - `~/Godot/Tools/guixtoolkit_master/GUIxToolkit-Standalone/addons/xebug/`
 4. **Line endings:** the master files are CRLF; the engine-vendored files are LF. Normalise
    during sync (or add an `engine/.gitattributes` rule for `engine/addons/**`) so the
-   vendored diff does not carry CRLF-only churn — this was flagged in
-   `docs/REVIEW_2026-10-24.md` §C2.
-5. Update the commit/tag column in `engine/VENDOR.md` after the sync.
+   vendored diff does not carry CRLF-only churn.
+5. Update the commit/tag column in the vendoring record after the sync.
 6. Add a line to `~/Godot/Tools/xebug_master/planning/BACKLOG.md` pointing at this
    proposal while it is in flight.
 
@@ -317,7 +308,7 @@ Original questions retained for context:
 
 ## 9. Suggested implementation order
 
-1. §4.2 path-key fix (unblocks arrows) + §4.1 transform — the two H items.
+1. §4.2 path-key fix (unblocks arrows) + §4.1 transform - the two H items.
 2. §4.4 zoom math/coords (needed once the transform is live).
 3. §4.3 icons + cached font.
 4. §4.5 overlay toggle.

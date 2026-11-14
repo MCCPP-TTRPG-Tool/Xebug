@@ -1,14 +1,14 @@
-# Xebug — Debug Tooling Release Notes
+# Xebug: Debug Tooling Release Notes
 
 **Version:** 1.1.0 (debug tooling expansion)
 **Date:** 2026-11-09
 
-This release turns Xebug from a runtime console into a two-tier debugger while
-keeping the standalone addon zero-dependency.
+This release turns Xebug from a runtime console into a debugger while keeping the
+addon zero-dependency.
 
 ---
 
-## SignalViz v1.1 — Divided Viewport (2026-11-11)
+## SignalViz v1.1: Divided Viewport (2026-11-11)
 
 Signal Visualizer split-workspace redesign. Guide: `docs/SIGNAL_VISUALIZER.md`;
 spec: `planning/Xebug_SignalViz/REDESIGN_V1.1_DIVIDED_VIEW.md`.
@@ -20,7 +20,7 @@ spec: `planning/Xebug_SignalViz/REDESIGN_V1.1_DIVIDED_VIEW.md`.
   `.tscn` colors, per-row path metadata, selection/activation signals, and
   related-path background highlighting.
 - `SignalVizBoard` (`extends ScrollContainer`): scrollable signal cards grouped
-  `BROKEN → ORPHANED → HEALTHY`, state-bordered cards with declaration/
+  `BROKEN -> ORPHANED -> HEALTHY`, state-bordered cards with declaration/
   connection/emit counts, up to 3 related files plus `+N`, broken target
   methods, single-click select, double-click activate, search-spotlight dimming,
   and category filters that hide cards and empty sections.
@@ -40,9 +40,7 @@ spec: `planning/Xebug_SignalViz/REDESIGN_V1.1_DIVIDED_VIEW.md`.
 
 ### Tests
 
-- 274 tests pass standalone; 274 pass with the adapter absent.
-- Xebug matrix rows `bundle-import` (clean) and `dream-present` (checks pass)
-  also verified with the committed matrix script.
+- 274 tests pass (verified with the committed matrix script).
 
 ---
 
@@ -77,14 +75,13 @@ Signal Visualizer redesign. Guide: `docs/SIGNAL_VISUALIZER.md`; spec:
 
 ### Tests
 
-- 251 tests pass across 28 suites; standalone/adapter-absent/bundle-import
-  clean; Dream-present checks pass.
+- 251 tests pass across 28 suites.
 
 ---
 
 ## Highlights
 
-### Standalone (stock Godot)
+### Runtime (stock Godot)
 
 - Debug workspace overlay and editor dock (Session, Breakpoints, Watches,
   Commands) with `dbg.ui` / `dbg.palette`.
@@ -95,33 +92,26 @@ Signal Visualizer redesign. Guide: `docs/SIGNAL_VISUALIZER.md`; spec:
   mirroring, Continue/Step/Pause controls.
 - 158 tests across 18 suites (release-time count; current: 251 across 28).
 
-### DreamEngine tier
+### Engine-aware features
 
 - Pause pump keeps the in-game overlay interactive while paused.
 - Native conditional breakpoints, hit counts, logpoints, and run-to-line.
 - Paused-frame inspection: stack, locals, members, globals, in-frame evaluation.
 - 64 native line watchpoints with change events and optional break.
-- DreamEngine watch sources: ECS component/field observer, event-bus tap,
-  non-draining telemetry samples.
-- `DreamDebugServer` native probe: ObjectDB counts, object listing, memory.
 
 ### Packaging
 
-- Shared `packages/XebugCore/` source with standalone and DreamEngine shells.
-- `tools/assemble_addons.sh` builds standalone, Dream adapter, and Dream bundle
-  artifacts; `tools/check_addons.sh` enforces one-core and no-leak rules;
-  `tools/test_matrix.sh` runs standalone, adapter-absent, bundle-import, and
-  Dream-present checks.
+- Shared `packages/XebugCore/` source with the product shell.
+- `tools/assemble_addons.sh` builds the `xebug` artifact;
+  `tools/check_addons.sh` enforces the one-core rule; `tools/test_matrix.sh`
+  runs the textkit, xebug, no-textkit, and duplicate-textkit checks.
 - `.gitattributes` normalizes line endings; CI runs the matrix.
 
 ---
 
 ## Compatibility
 
-- Stock Godot 4.7 addon: unchanged drag-and-drop install as
-  `addons/xebug_command_console/`.
-- DreamEngine fork: debug/editor builds only; release templates exclude the
-  debug module. The pause pump requires an attached debugger session.
+- Stock Godot 4.7 addon: drag-and-drop install as `addons/xebug/`.
 - No new runtime dependencies; no autoload required.
 
 ---
@@ -131,9 +121,7 @@ Signal Visualizer redesign. Guide: `docs/SIGNAL_VISUALIZER.md`; spec:
 - DAP `condition` / `hitCondition` / `logMessage` pass-through is not wired.
 - Hit targets use `hit_count >= target` semantics (break on the target and
   subsequent hits).
-- Preview `dream_audio` / `dream_telemetry` fork modules do not compile in this
-  tree; builds use `module_dream_audio_enabled=no module_dream_telemetry_enabled=no`.
 - The editor may abort on shutdown in pre-existing `editor/editor_node.cpp`
   cleanup (`is_cmdline_mode`); unrelated to the debugger path.
-- Overlay interaction while paused requires the DreamEngine pause pump; manual
+- Overlay interaction while paused requires an engine-aware build; manual
   editor-run verification is still recommended.

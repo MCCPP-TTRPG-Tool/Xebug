@@ -1,8 +1,7 @@
-# VENDOR — Xebug
+# VENDOR: Xebug
 
-Xebug has one source tree and two distribution variants: native/stock Godot and
-Dream Engine. The DreamEngine variant is the same tool core plus the `xebug_dream`
-adapter; it is not a second copy of XebugCore.
+Xebug is a single self-contained Godot 4 addon. There is one source tree and one
+distribution artifact; there is no fork or variant core.
 
 ## Canonical source
 
@@ -11,9 +10,8 @@ directory `xebug_master/` is not canonical.
 
 | Unit | Source | Stable materialized path |
 |---|---|---|
-| Xebug tool core | `packages/XebugCore` + `packages/Xebug` | `addons/xebug_command_console/` |
-| XebugDream adapter | `packages/XebugDream` | `addons/xebug_dream/` |
-| TextKit | `packages/TextKit` | bundled into the standalone core |
+| Xebug tool core | `packages/XebugCore` + `packages/Xebug` | `addons/xebug/` |
+| TextKit | `packages/TextKit` | bundled into the Xebug core |
 
 ## Build and materialize
 
@@ -22,31 +20,16 @@ cd ~/Godot/Tools/xebug_master/Xebug
 tools/materialize_addons.sh
 ```
 
-This runs `assemble_addons.sh standalone` and `assemble_addons.sh
-dream-adapter`, then copies the results to the stable `addons/` paths. Both
-`dist/` and `addons/` are generated and gitignored; the source is canonical.
+This runs `assemble_addons.sh xebug`, then copies the result to the stable
+`addons/xebug/` path. Both `dist/` and `addons/` are generated and gitignored;
+the source is canonical.
 
 Release artifacts:
 
 ```text
-dist/xebug-standalone/addons/xebug_command_console/
-dist/xebug-dream-adapter/addons/xebug_dream/
-dist/xebug-dream-bundle/addons/xebug_dream/
+dist/xebug/addons/xebug/
+dist/textkit/addons/text_kit/
 ```
-
-`dist/xebug-dream-bundle` is self-contained; the adapter variant requires the
-standalone `xebug_command_console` core alongside it. Never install two XebugCore
-copies in one project.
-
-## Native vs Dream Engine
-
-| Variant | Selection | Requirements |
-|---|---|---|
-| Native | `xebug_command_console` | Stock Godot; no DreamEngine import |
-| DreamEngine | `xebug_command_console` + `xebug_dream` | `dream_engine` + `autoloadmanager`; `xebug_dream` probes for the engine and registers `dream.*` only when present |
-
-Do not add a `DreamPluginManifest` to XebugCore. If XebugDream joins the registry,
-the manifest belongs to `xebug_dream`.
 
 ## Pins and verification
 
@@ -65,9 +48,9 @@ the manifest belongs to `xebug_dream`.
 Use the stable materialized path, not `dist/`:
 
 ```json
-"xebug_command_console": {
+"xebug": {
   "kind": "tool",
-  "path": "~/Godot/Tools/xebug_master/Xebug/addons/xebug_command_console",
+  "path": "~/Godot/Tools/xebug_master/Xebug/addons/xebug",
   "materialize": "bash ~/Godot/Tools/xebug_master/Xebug/tools/materialize_addons.sh"
 }
 ```

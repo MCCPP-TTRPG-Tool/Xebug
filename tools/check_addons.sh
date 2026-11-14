@@ -4,9 +4,8 @@
 # Checks:
 #   - duplicate global class_name across .gd files
 #   - duplicate .uid basenames
-#   - literal res://addons/xebug_command_console paths in non-test runtime code
-#   - Dream* leaks into the standalone artifact
-#   - exactly one core marker per standalone/bundle artifact
+#   - literal res://addons/xebug paths in non-test runtime code
+#   - exactly one core marker per artifact
 #   - TextKit isolation, class ownership, and marker counts
 #   - installed-project one-copy checks via --installed-project
 set -euo pipefail
@@ -29,7 +28,7 @@ check_textkit_isolation() {
 	fi
 
 	local leaks
-	leaks="$(grep -rnE '\bXebug[A-Z]|\bDream[A-Z]|AutoloadManager|EditorInterface|EditorPlugin|@tool' \
+	leaks="$(grep -rnE '\bXebug[A-Z]|AutoloadManager|EditorInterface|EditorPlugin|@tool' \
 		--include='*.gd' --include='*.tscn' "$dir" || true)"
 	if [ -n "$leaks" ]; then
 		fail "TextKit isolation violation:"
@@ -37,7 +36,7 @@ check_textkit_isolation() {
 	fi
 
 	local path_leaks
-	path_leaks="$(grep -rn 'res://addons/xebug_command_console' \
+	path_leaks="$(grep -rn 'res://addons/xebug' \
 		--include='*.gd' --include='*.tscn' "$dir" || true)"
 	if [ -n "$path_leaks" ]; then
 		fail "TextKit references the Xebug addon path:"
@@ -82,23 +81,6 @@ check_class_ownership() {
 	if [ -n "$xebug_in_textkit" ]; then
 		fail "$label: Xebug class under text_kit/:"
 		echo "$xebug_in_textkit"
-	fi
-
-	local dream_in_textkit
-	dream_in_textkit="$(grep -rn '^class_name[[:space:]]\+Dream' --include='*.gd' "$dir" \
-		| grep '/text_kit/' || true)"
-	if [ -n "$dream_in_textkit" ]; then
-		fail "$label: Dream class under text_kit/:"
-		echo "$dream_in_textkit"
-	fi
-
-	if [ "$label" = "standalone" ] || [ "$label" = "textkit-standalone" ]; then
-		local dream_classes
-		dream_classes="$(grep -rn '^class_name[[:space:]]\+Dream' --include='*.gd' "$dir" || true)"
-		if [ -n "$dream_classes" ]; then
-			fail "$label: Dream class in a TextKit-standalone artifact:"
-			echo "$dream_classes"
-		fi
 	fi
 }
 
@@ -151,13 +133,6 @@ check_project() {
 		echo "$xebug"
 	fi
 
-	local dream
-	dream="$(grep -rn '^class_name[[:space:]]\+Dream' --include='*.gd' "$textkit_dir" || true)"
-	if [ -n "$dream" ]; then
-		fail "Dream class under installed text_kit/:"
-		echo "$dream"
-	fi
-
 	local editor
 	editor="$(grep -rnE '^[[:space:]]*@tool|EditorInterface|EditorPlugin' \
 		--include='*.gd' --include='*.tscn' "$textkit_dir" || true)"
@@ -202,27 +177,17 @@ check_artifact() {
 	fi
 
 	local literal
-	literal="$(grep -rn 'res://addons/xebug_command_console' --include='*.gd' "$dir" \
+	literal="$(grep -rn 'res://addons/xebug' --include='*.gd' "$dir" \
 		| grep -v '/tests/' || true)"
 	if [ -n "$literal" ]; then
 		fail "literal addon path in runtime/editor code:"
 		echo "$literal"
 	fi
 
-	if [ "$label" = "standalone" ]; then
-		local leaks
-		leaks="$(grep -rnE '\bDream[A-Z][A-Za-z0-9_]*' --include='*.gd' "$dir" \
-			| grep -v '/tests/' || true)"
-		if [ -n "$leaks" ]; then
-			fail "DreamEngine reference in standalone core:"
-			echo "$leaks"
-		fi
-	fi
-
 	local markers
 	markers="$(find "$dir" -name 'xebug_core_install.json' | wc -l | tr -d ' ')"
 	local expected=1
-	if [ "$label" = "dream-adapter" ] || [ "$label" = "textkit-standalone" ]; then
+	if [ "$label" = "textkit" ]; then
 		expected=0
 	fi
 	if [ "$markers" -ne "$expected" ]; then
@@ -252,26 +217,16 @@ fi
 for artifact in "$DIST"/*; do
 	[ -d "$artifact" ] || continue
 	case "$(basename "$artifact")" in
-		xebug-standalone)
-			check_artifact "$artifact/addons/xebug_command_console" standalone
-			check_textkit_markers "$artifact" "standalone" 1
-			check_class_ownership "$artifact/addons/xebug_command_console" standalone
+		xebug)
+			check_artifact "$artifact/addons/xebug" xebug
+			check_textkit_markers "$artifact" "xebug" 1
+			check_class_ownership "$artifact/addons/xebug" xebug
 			;;
-		xebug-dream-adapter)
-			check_artifact "$artifact/addons/xebug_dream" dream-adapter
-			check_textkit_markers "$artifact" "dream-adapter" 0
-			check_class_ownership "$artifact/addons/xebug_dream" dream-adapter
-			;;
-		xebug-dream-bundle)
-			check_artifact "$artifact/addons/xebug_dream" dream-bundle
-			check_textkit_markers "$artifact" "dream-bundle" 1
-			check_class_ownership "$artifact/addons/xebug_dream" dream-bundle
-			;;
-		textkit-standalone)
-			check_artifact "$artifact/addons/text_kit" textkit-standalone
-			check_textkit_markers "$artifact" "textkit-standalone" 1
+		textkit)
+			check_artifact "$artifact/addons/text_kit" textkit
+			check_textkit_markers "$artifact" "textkit" 1
 			check_textkit_isolation "$artifact/addons/text_kit"
-			check_class_ownership "$artifact/addons/text_kit" textkit-standalone
+			check_class_ownership "$artifact/addons/text_kit" textkit
 			;;
 		test-logs) ;;
 		*) ;;

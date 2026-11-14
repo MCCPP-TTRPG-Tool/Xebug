@@ -1,12 +1,12 @@
 ## Comment- and string-aware GDScript source scanning for signals, connections, emits, and functions.
 ##
 ## Provides the GDScript equivalent of the proposed MCP tools:
-## - [method strip_comments] — produces comment/string-free source for accurate regex matching
-## - [method find_signal_declarations] — all [code]signal foo[/code] declarations
-## - [method find_connections] — all [code].connect()[/code] calls
-## - [method find_emits] — all [code].emit()[/code] and [code]emit_signal()[/code] calls
-## - [method find_function_declarations] — all [code]func name()[/code] definitions
-## - [method find_tscn_connections] — all [code][connection][/code] blocks in .tscn files
+## - [method strip_comments]: produces comment/string-free source for accurate regex matching
+## - [method find_signal_declarations]: all [code]signal foo[/code] declarations
+## - [method find_connections]: all [code].connect()[/code] calls
+## - [method find_emits]: all [code].emit()[/code] and [code]emit_signal()[/code] calls
+## - [method find_function_declarations]: all [code]func name()[/code] definitions
+## - [method find_tscn_connections]: all [code][connection][/code] blocks in .tscn files
 ##
 ## All scanning operates on a character-state view of the source so inline comments,
 ## ordinary strings, triple-quoted strings, and escaped quotes cannot produce false

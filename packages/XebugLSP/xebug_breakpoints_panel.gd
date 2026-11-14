@@ -4,7 +4,7 @@
 ## enable/disable, and clear breakpoints.  Double-clicking an entry
 ## navigates the script editor to the breakpoint location.
 ##
-## Does [b]not[/b] own a debug client — the plugin bridges user actions
+## Does [b]not[/b] own a debug client: the plugin bridges user actions
 ## to [XebugDebugClient] methods and feeds data via [method set_breakpoints].
 class_name XebugBreakpointsPanel
 extends VBoxContainer

@@ -1,4 +1,4 @@
-# Xebug — Signal Visualizer
+# Xebug: Signal Visualizer
 
 User and maintenance guide for SignalViz v1.1 (2026-11-11).
 
@@ -92,7 +92,7 @@ The split is an `HSplitContainer`: the left pane has a minimum width of 260 px,
 starts around 300 px, and is user-draggable. The right side is a `TabContainer`
 with **Signals** (default) and **Graph**.
 
-### Filesystem pane — `SignalVizFileTree`
+### Filesystem pane: `SignalVizFileTree`
 
 `SignalVizFileTree extends Tree`. It renders the project hierarchy:
 
@@ -111,7 +111,7 @@ with **Signals** (default) and **Graph**.
 - Rebuilding preserves the selected path when it still exists. An empty model
   shows only the root.
 
-### Signal board — `SignalVizBoard`
+### Signal board: `SignalVizBoard`
 
 `SignalVizBoard extends ScrollContainer`. It is a scrollable, responsive board of
 signal cards grouped in this order:
@@ -376,18 +376,16 @@ the implementation.
 
 - Headless suites cover model, tree, layout, filter, scanner, audit, cache,
   watch controller, file tree, board, panel, canvas, and command contracts.
-- Current result: **274 tests pass** standalone and **274** with the adapter
-  absent. The Xebug matrix also verifies `bundle-import` (clean) and
-  `dream-present` (checks pass).
+- Current result: **300 tests pass** (see the test-count note in `README.md`).
+  The Xebug matrix also verifies the `xebug`, `textkit`, `xebug-no-textkit`, and
+  `duplicate-textkit` rows.
 - Run the full matrix:
 
   ```
   bash tools/test_matrix.sh
   ```
 
-  Suites: `standalone`, `adapter-absent`, `bundle-import`, `dream-present`.
-  The working-tree matrix script is currently being edited by unrelated TextKit
-  work; the Xebug rows above were verified with the committed script.
+  Suites: `xebug`, `textkit`, `xebug-no-textkit`, `duplicate-textkit`.
 - Single-file parse check:
 
   ```

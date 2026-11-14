@@ -313,7 +313,7 @@ func _on_lsp_initialized() -> void:
 func _on_lsp_error(message: String) -> void:
 	_lsp_ready = false
 	_refresh_submenu_items()
-	push_error("XebugLSP: LSP error — " + message)
+	push_error("XebugLSP: LSP error - " + message)
 
 
 func _on_diagnostics_received(uri: String, diagnostics: Array) -> void:
@@ -380,7 +380,7 @@ func _on_debug_request_completed(id: int, result: Dictionary) -> void:
 func _on_debug_error(message: String) -> void:
 	_disconnect_debug()
 	_refresh_submenu_items()
-	push_error("XebugLSP: Debug error — " + message)
+	push_error("XebugLSP: Debug error - " + message)
 	_show_debug_setup_hint()
 
 
@@ -542,7 +542,7 @@ func _on_stack_frame_selected(frame_index: int) -> void:
 
 func _show_setup_instructions() -> void:
 	var dialog: AcceptDialog = AcceptDialog.new()
-	dialog.title = "Xebug LSP/Debug — Setup"
+	dialog.title = "Xebug LSP/Debug - Setup"
 	dialog.ok_button_text = "OK"
 	dialog.dialog_text = """LSP Server (port 6005)
   Starts automatically when the Godot editor is running.
