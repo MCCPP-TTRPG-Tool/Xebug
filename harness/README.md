@@ -37,3 +37,6 @@ The check first verifies the live fixture. It expects one healthy entry for
 the board presents two cards and that each card has a separately selectable
 graph hub. A passing check exits 0. A visualizer regression exits 1, and an
 invalid live fixture exits 2.
+
+The CI matrix runs this check against the assembled Xebug addon in a fresh
+project. CI attaches its import and test logs to the workflow run.

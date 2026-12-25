@@ -68,4 +68,5 @@ func _check(model: SignalVizModel, panel: SignalVizPanel) -> int:
 		if panel.board().selected_signal() != id or panel.canvas().selected_key() != id:
 			printerr("Expected the board and graph to select %s." % id)
 			return 1
+	print("SIGNAL_VIZ_DEMO_OK")
 	return 0
